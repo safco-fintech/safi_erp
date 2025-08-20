@@ -1,0 +1,291 @@
+@extends('layouts.main')
+
+@section('title', 'Inventory Management')
+
+@section('content')
+<div class="page-wrapper">
+    <div class="page-content">
+        <x-breadcrumbs-with-icons :links="[
+            ['label' => 'Dashboard', 'url' => route('dashboard'), 'icon' => 'bx bx-home'],
+            ['label' => 'Inventory Management', 'url' => '#', 'icon' => 'bx bx-package']
+        ]" />
+        <h6 class="mb-0 text-uppercase">INVENTORY MANAGEMENT</h6>
+        <hr />
+
+        <div class="row">
+            <div class="col-12">
+                <div class="card">
+                    <div class="card-body">
+
+                        @if(session('success'))
+                        <div class="alert alert-success alert-dismissible fade show" role="alert">
+                            <i class="bx bx-check-circle me-2"></i>
+                            {{ session('success') }}
+                            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+                        </div>
+                        @endif
+
+                        @if(isset($errors) && $errors->any())
+                        <div class="alert alert-danger alert-dismissible fade show" role="alert">
+                            <i class="bx bx-error-circle me-2"></i>
+                            Please fix the following errors:
+                            <ul class="mb-0 mt-2">
+                                @foreach($errors->all() as $error)
+                                <li>{{ $error }}</li>
+                                @endforeach
+                            </ul>
+                            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+                        </div>
+                        @endif
+
+                        <div class="row">
+                            <!-- Categories Management -->
+                            @can('manage inventory categories')
+                            <div class="col-md-6 col-lg-4 mb-4">
+                                <div class="card border-primary position-relative">
+                                    <div class="card-body text-center">
+                                        <!-- Count Badge -->
+                                        <span class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-primary">
+                                            {{ $categoriesCount }}
+                                            <span class="visually-hidden">categories count</span>
+                                        </span>
+                                        <div class="mb-3">
+                                            <i class="bx bx-category fs-1 text-primary"></i>
+                                        </div>
+                                        <h5 class="card-title">Categories</h5>
+                                        <p class="card-text">Manage inventory categories and product classifications.</p>
+                                        <a href="{{ route('inventory.categories.index') }}" class="btn btn-primary">
+                                            <i class="bx bx-list-ul me-1"></i> Manage Categories
+                                        </a>
+                                    </div>
+                                </div>
+                            </div>
+                            @endcan
+
+                            <!-- Items Management -->
+                            @can('manage inventory items')
+                            <div class="col-md-6 col-lg-4 mb-4">
+                                <div class="card border-success position-relative">
+                                    <div class="card-body text-center">
+                                        <!-- Count Badge -->
+                                        <span class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-success">
+                                            {{ $itemsCount }}
+                                            <span class="visually-hidden">items count</span>
+                                        </span>
+                                        <div class="mb-3">
+                                            <i class="bx bx-box fs-1 text-success"></i>
+                                        </div>
+                                        <h5 class="card-title">Inventory Items</h5>
+                                        <p class="card-text">Manage products, services, and inventory items.</p>
+                                        <a href="{{ route('inventory.items.index') }}" class="btn btn-success">
+                                            <i class="bx bx-package me-1"></i> Manage Items
+                                        </a>
+                                    </div>
+                                </div>
+                            </div>
+                            @endcan
+
+                            <!-- Movements Management -->
+                            @can('manage inventory movements')
+                            <div class="col-md-6 col-lg-4 mb-4">
+                                <div class="card border-warning position-relative">
+                                    <div class="card-body text-center">
+                                        <!-- Count Badge -->
+                                        <span class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-warning text-dark">
+                                            {{ $movementsCount }}
+                                            <span class="visually-hidden">movements count</span>
+                                        </span>
+                                        <div class="mb-3">
+                                            <i class="bx bx-transfer fs-1 text-warning"></i>
+                                        </div>
+                                        <h5 class="card-title">Stock Movements</h5>
+                                        <p class="card-text">Track stock movements, receipts, and adjustments.</p>
+                                        <a href="{{ route('inventory.movements.index') }}" class="btn btn-warning">
+                                            <i class="bx bx-transfer-alt me-1"></i> Manage Movements
+                                        </a>
+                                    </div>
+                                </div>
+                            </div>
+                            @endcan
+
+                            <!-- Locations Management -->
+                            @can('manage inventory locations')
+                            <div class="col-md-6 col-lg-4 mb-4">
+                                <div class="card border-info position-relative">
+                                    <div class="card-body text-center">
+                                        <!-- Count Badge -->
+                                        <span class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-info">
+                                            {{ $locationsCount }}
+                                            <span class="visually-hidden">locations count</span>
+                                        </span>
+                                        <div class="mb-3">
+                                            <i class="bx bx-map fs-1 text-info"></i>
+                                        </div>
+                                        <h5 class="card-title">Locations</h5>
+                                        <p class="card-text">Manage warehouse locations and storage areas.</p>
+                                        <a href="{{ route('settings.inventory.locations.index') }}" class="btn btn-info">
+                                            <i class="bx bx-map-pin me-1"></i> Manage Locations
+                                        </a>
+                                    </div>
+                                </div>
+                            </div>
+                            @endcan
+
+                            <!-- Stock Reports -->
+                            @can('view inventory reports')
+                            <div class="col-md-6 col-lg-4 mb-4">
+                                <div class="card border-danger position-relative">
+                                    <div class="card-body text-center">
+                                        <!-- Count Badge -->
+                                        <span class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger">
+                                            <i class="bx bx-chart"></i>
+                                            <span class="visually-hidden">reports</span>
+                                        </span>
+                                        <div class="mb-3">
+                                            <i class="bx bx-bar-chart fs-1 text-danger"></i>
+                                        </div>
+                                        <h5 class="card-title">Stock Reports</h5>
+                                        <p class="card-text">Generate stock reports and inventory analytics.</p>
+                                        <a href="#" class="btn btn-danger" onclick="alert('Stock reports feature coming soon!')">
+                                            <i class="bx bx-chart me-1"></i> View Reports
+                                        </a>
+                                    </div>
+                                </div>
+                            </div>
+                            @endcan
+
+                            <!-- Inventory Settings -->
+                            @can('manage inventory settings')
+                            <div class="col-md-6 col-lg-4 mb-4">
+                                <div class="card border-secondary position-relative">
+                                    <div class="card-body text-center">
+                                        <!-- Count Badge -->
+                                        <span class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-secondary">
+                                            1
+                                            <span class="visually-hidden">settings</span>
+                                        </span>
+                                        <div class="mb-3">
+                                            <i class="bx bx-cog fs-1 text-secondary"></i>
+                                        </div>
+                                        <h5 class="card-title">Inventory Settings</h5>
+                                        <p class="card-text">Configure inventory system settings and preferences.</p>
+                                        <a href="{{ route('settings.inventory.index') }}" class="btn btn-secondary">
+                                            <i class="bx bx-cog me-1"></i> Configure
+                                        </a>
+                                    </div>
+                                </div>
+                            </div>
+                            @endcan
+                        </div>
+
+                        <!-- Recent Movements Overview -->
+                        @if($recentMovements->count() > 0)
+                        <div class="row mt-4">
+                            <div class="col-12">
+                                <div class="card">
+                                    <div class="card-header">
+                                        <h5 class="card-title mb-0">
+                                            <i class="bx bx-time-five me-2"></i>Recent Stock Movements
+                                        </h5>
+                                    </div>
+                                    <div class="card-body">
+                                        <div class="table-responsive">
+                                            <table class="table table-striped table-hover">
+                                                <thead>
+                                                    <tr>
+                                                        <th>Item</th>
+                                                        <th>Movement Type</th>
+                                                        <th>Quantity</th>
+                                                        <th>User</th>
+                                                        <th>Date</th>
+                                                    </tr>
+                                                </thead>
+                                                <tbody>
+                                                    @foreach($recentMovements as $movement)
+                                                    <tr>
+                                                        <td>
+                                                            <strong>{{ $movement->item->name }}</strong>
+                                                            <br>
+                                                            <small class="text-muted">{{ $movement->item->sku }}</small>
+                                                        </td>
+                                                        <td>{!! $movement->movement_type_badge !!}</td>
+                                                        <td>
+                                                            <span class="fw-bold">{{ $movement->quantity }}</span>
+                                                            {{ $movement->item->unit ?? 'units' }}
+                                                        </td>
+                                                        <td>{{ $movement->user->name }}</td>
+                                                        <td>{{ $movement->created_at->format('M j, Y H:i') }}</td>
+                                                    </tr>
+                                                    @endforeach
+                                                </tbody>
+                                            </table>
+                                        </div>
+                                        <div class="text-center mt-3">
+                                            <a href="{{ route('inventory.movements.index') }}" class="btn btn-outline-primary">
+                                                <i class="bx bx-list-ul me-1"></i> View All Movements
+                                            </a>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        @endif
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+<!--end page wrapper -->
+<!--start overlay-->
+<div class="overlay toggle-icon"></div>
+<!--end overlay-->
+<!--Start Back To Top Button--> <a href="javaScript:;" class="back-to-top"><i class='bx bxs-up-arrow-alt'></i></a>
+<!--End Back To Top Button-->
+<footer class="page-footer">
+    <p class="mb-0">Copyright © {{ date('Y') }}. All right reserved. -- By SAFCO FINTECH</p>
+</footer>
+
+@endsection
+
+@push('styles')
+<style>
+    .card {
+        transition: transform 0.2s ease-in-out, box-shadow 0.2s ease-in-out;
+    }
+
+    .card:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
+    }
+
+    .badge {
+        font-size: 0.75rem;
+        padding: 0.5em 0.75em;
+    }
+
+    .fs-1 {
+        font-size: 3rem !important;
+    }
+
+    /* Notification badge positioning */
+    .position-relative .badge {
+        z-index: 10;
+        font-size: 0.7rem;
+        min-width: 1.5rem;
+        height: 1.5rem;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        border: 2px solid white;
+        box-shadow: 0 2px 5px rgba(0, 0, 0, 0.2);
+    }
+
+    .border-primary { border-color: #0d6efd !important; }
+    .border-success { border-color: #198754 !important; }
+    .border-warning { border-color: #ffc107 !important; }
+    .border-info { border-color: #0dcaf0 !important; }
+    .border-danger { border-color: #dc3545 !important; }
+    .border-secondary { border-color: #6c757d !important; }
+</style>
+@endpush
