@@ -32,8 +32,8 @@ class Customer extends Model
         'relation',
         'photo',
         'document',
-        'has_cash_collateral',
         'category',
+        'has_cash_deposit',
     ];
 
     protected $hidden = [
@@ -43,7 +43,6 @@ class Customer extends Model
     protected $casts = [
         'dob' => 'date',
         'dateRegistered' => 'date',
-        'has_cash_collateral' => 'boolean',
     ];
 
     // Relationships
@@ -74,48 +73,24 @@ class Customer extends Model
 
     public function collaterals()
     {
-        return $this->hasMany(CashCollateral::class);
+        return $this->hasMany(CashDeposit::class);
     }
 
-    public function repayments(){
-        return $this->hasMany(Repayment::class,'customer_id');
-    }
-
-    public function loans()
+    public function loanOfficers()
     {
-        return $this->hasMany(Loan::class);
-    }
-
-    public function shedule()
-    {
-        return $this->hasMany(LoanSchedule::class, 'customer_id');
-    }
-    public function guaranteedLoans()
-    {
-        return $this->belongsToMany(Loan::class, 'loan_guarantor')
-            ->withPivot('relation')
+        return $this->belongsToMany(User::class, 'customer_officer', 'customer_id', 'officer_id')
             ->withTimestamps();
     }
 
-    public function groups()
+    public function getLoanOfficerIdsAttribute()
     {
-        return $this->belongsToMany(Group::class, 'group_members', 'customer_id', 'group_id');
-    }
-    
-    public function loanOfficers()
-    {
-        return $this->belongsToMany(User::class, 'customer_officer', 'customer_id', 'officer_id');
+        return $this->loanOfficers->pluck('id')->toArray();
     }
 
     // Accessor for loan officer IDs
-    public function getLoanOfficerIdsAttribute()
-    {
-        return $this->loanOfficers()->pluck('users.id')->toArray();
-    }
 
     public function ledGroups()
     {
-        return $this->hasMany(Group::class, 'group_leader');
     }
 
 
@@ -136,7 +111,7 @@ class Customer extends Model
             ->withTimestamps();
     }
 
-    public function getCashCollateralBalanceAttribute()
+    public function getCashDepositBalanceAttribute()
     {
         return 20000000;
     }

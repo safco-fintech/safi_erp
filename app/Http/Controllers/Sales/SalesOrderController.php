@@ -257,7 +257,7 @@ class SalesOrderController extends Controller
                 'success' => true,
                 'message' => 'Sales order created successfully',
                 'order_id' => $order->id,
-                'redirect_url' => route('sales.orders.show', $order->id)
+                'redirect_url' => route('sales.orders.show', Hashids::encode($order->id))
             ]);
 
         } catch (\Exception $e) {
@@ -290,7 +290,7 @@ class SalesOrderController extends Controller
             ->when($user->branch_id, function ($query) use ($user) {
                 return $query->where('branch_id', $user->branch_id);
             })
-            ->findOrFail($id);
+            ->findOrFail($decodedId);
 
         return view('sales.orders.show', compact('order'));
     }
@@ -316,11 +316,11 @@ class SalesOrderController extends Controller
             ->when($user->branch_id, function ($query) use ($user) {
                 return $query->where('branch_id', $user->branch_id);
             })
-            ->findOrFail($id);
+            ->findOrFail($decodedId);
 
         // Only allow editing if status is draft
         if ($order->status !== 'draft') {
-            return redirect()->route('sales.orders.show', $order->id)
+            return redirect()->route('sales.orders.show', Hashids::encode($order->id))
                 ->with('error', 'Only draft orders can be edited.');
         }
 
@@ -366,7 +366,7 @@ class SalesOrderController extends Controller
         ->when($user->branch_id, function ($query) use ($user) {
             return $query->where('branch_id', $user->branch_id);
         })
-        ->findOrFail($id);
+        ->findOrFail($decodedId);
 
         // Only allow updating if status is draft
         if ($order->status !== 'draft') {
@@ -463,7 +463,7 @@ class SalesOrderController extends Controller
             return response()->json([
                 'success' => true,
                 'message' => 'Sales order updated successfully',
-                'redirect_url' => route('sales.orders.show', $order->id)
+                'redirect_url' => route('sales.orders.show', Hashids::encode($order->id))
             ]);
 
         } catch (\Exception $e) {
@@ -495,7 +495,7 @@ class SalesOrderController extends Controller
         ->when($user->branch_id, function ($query) use ($user) {
             return $query->where('branch_id', $user->branch_id);
         })
-        ->findOrFail($id);
+        ->findOrFail($decodedId);
 
         // Only allow deletion if status is draft
         if ($order->status !== 'draft') {
@@ -582,7 +582,7 @@ class SalesOrderController extends Controller
         ->when($user->branch_id, function ($query) use ($user) {
             return $query->where('branch_id', $user->branch_id);
         })
-        ->findOrFail($id);
+        ->findOrFail($decodedId);
 
         $validator = Validator::make($request->all(), [
             'status' => 'required|in:draft,pending_approval,approved,in_production,ready_for_delivery,delivered,cancelled,on_hold'

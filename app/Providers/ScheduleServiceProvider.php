@@ -2,7 +2,7 @@
 
 namespace App\Providers;
 
-use App\Jobs\CollectMatureInterestJob;
+
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Console\Scheduling\Schedule;
 
@@ -24,13 +24,7 @@ class ScheduleServiceProvider extends ServiceProvider
         $this->app->booted(function () {
             $schedule = $this->app->make(Schedule::class);
 
-            // Schedule mature interest collection to run daily at 6:00 AM
-            $schedule->job(new CollectMatureInterestJob())
-                ->dailyAt('00:00')
-                // ->everyMinute()
-                ->withoutOverlapping()
-                ->onOneServer()
-                ->appendOutputTo(storage_path('logs/mature-interest-collection.log'));
+
         });
     }
 }

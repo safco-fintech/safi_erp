@@ -14,12 +14,7 @@ class ReportsController extends Controller
         return view('reports.index', compact('user'));
     }
 
-    public function loans()
-    {
-        $user = Auth::user();
-        
-        return view('reports.loans', compact('user'));
-    }
+
 
     public function customers()
     {

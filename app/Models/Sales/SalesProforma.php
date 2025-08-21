@@ -5,10 +5,11 @@ namespace App\Models\Sales;
 use App\Models\Customer;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\SoftDeletes;
 
 class SalesProforma extends Model
 {
-    use HasFactory;
+    use HasFactory, SoftDeletes;
 
     protected $fillable = [
         'proforma_number',
@@ -107,7 +108,6 @@ class SalesProforma extends Model
             'rejected' => 'danger',
             'expired' => 'warning'
         ];
-        
         $color = $colors[$this->status] ?? 'secondary';
         return '<span class="badge bg-' . $color . '">' . strtoupper($this->status) . '</span>';
     }

@@ -110,7 +110,7 @@ class Fee extends Model
         $label = $options[$this->deduction_criteria] ?? 'Unknown';
 
         return match ($this->deduction_criteria) {
-            'do_not_include_in_loan_schedule' => '<span class="badge bg-secondary" title="' . $label . '">Not in Schedule</span>',
+            'do_not_include_in_schedule' => '<span class="badge bg-secondary" title="' . $label . '">Not in Schedule</span>',
             'distribute_fee_evenly_to_all_repayments' => '<span class="badge bg-info" title="' . $label . '">Distribute Evenly</span>',
             'charge_fee_on_release_date' => '<span class="badge bg-success" title="' . $label . '">On Release</span>',
             'charge_fee_on_first_repayment' => '<span class="badge bg-warning" title="' . $label . '">First Repayment</span>',
@@ -180,7 +180,7 @@ class Fee extends Model
     public static function getDeductionCriteriaOptions()
     {
         return [
-            'do_not_include_in_loan_schedule' => 'Do not include in loan schedule',
+            'do_not_include_in_schedule' => 'Do not include in schedule',
             'distribute_fee_evenly_to_all_repayments' => 'Distribute fee evenly to all repayments',
             'charge_fee_on_release_date' => 'Charge fee on release date',
             'charge_fee_on_first_repayment' => 'Charge fee on the first repayment',

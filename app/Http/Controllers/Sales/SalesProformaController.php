@@ -36,12 +36,14 @@ class SalesProformaController extends Controller
 
             return DataTables::of($proformas)
                 ->addColumn('actions', function ($proforma) {
+                    $encodedId = \Vinkla\Hashids\Facades\Hashids::encode($proforma->id);
                     $actions = '<div class="d-flex gap-2">';
-                    $actions .= '<a href="' . route('sales.proformas.show', Hashids::encode($proforma->id)) . '" class="btn btn-sm btn-outline-primary" title="View"><i class="bx bx-show"></i></a>';
+                    $actions .= '<a href="' . route('sales.proformas.show', $encodedId) . '" class="btn btn-sm btn-outline-primary" title="View"><i class="bx bx-show"></i></a>';
                     
                     if ($proforma->status === 'draft') {
-                        $actions .= '<a href="' . route('sales.proformas.edit', Hashids::encode($proforma->id)) . '" class="btn btn-sm btn-outline-warning" title="Edit"><i class="bx bx-edit"></i></a>';
-                        $actions .= '<button type="button" class="btn btn-sm btn-outline-danger" onclick="deleteProforma(' . Hashids::encode($proforma->id) . ', \'' . $proforma->proforma_number . '\')" title="Delete"><i class="bx bx-trash"></i></button>';
+                        $actions .= '<a href="' . route('sales.proformas.edit', $encodedId) . '" class="btn btn-sm btn-outline-warning" title="Edit"><i class="bx bx-edit"></i></a>';
+                        $actions .= '<button type="button" class="btn btn-sm btn-outline-info" onclick="convertProforma(\'' . $encodedId . '\', \'' . e($proforma->proforma_number) . '\')" title="Convert"><i class="bx bx-transfer"></i></button>';
+                        $actions .= '<button type="button" class="btn btn-sm btn-outline-danger" onclick="deleteProforma(\'' . $encodedId . '\', \'' . e($proforma->proforma_number) . '\')" title="Delete"><i class="bx bx-trash"></i></button>';
                     }
                     
                     $actions .= '</div>';
@@ -210,7 +212,7 @@ class SalesProformaController extends Controller
                 'success' => true,
                 'message' => 'Proforma created successfully',
                 'proforma_id' => $proforma->id,
-                'redirect_url' => route('sales.proformas.show', $proforma->id)
+                'redirect_url' => route('sales.proformas.show', \Vinkla\Hashids\Facades\Hashids::encode($proforma->id))
             ]);
 
         } catch (\Exception $e) {
@@ -319,7 +321,7 @@ class SalesProformaController extends Controller
         ->when($user->branch_id, function ($query) use ($user) {
             return $query->where('branch_id', $user->branch_id);
         })
-        ->findOrFail($id);
+        ->findOrFail($decodedId);
 
         // Only allow updating if status is draft
         if ($proforma->status !== 'draft') {
@@ -405,7 +407,7 @@ class SalesProformaController extends Controller
             return response()->json([
                 'success' => true,
                 'message' => 'Proforma updated successfully',
-                'redirect_url' => route('sales.proformas.show', $proforma->id)
+                'redirect_url' => route('sales.proformas.show', \Vinkla\Hashids\Facades\Hashids::encode($proforma->id))
             ]);
 
         } catch (\Exception $e) {
@@ -521,7 +523,7 @@ class SalesProformaController extends Controller
         ->when($user->branch_id, function ($query) use ($user) {
             return $query->where('branch_id', $user->branch_id);
         })
-        ->findOrFail($id);
+        ->findOrFail($decodedId);
 
         $validator = Validator::make($request->all(), [
             'status' => 'required|in:draft,sent,accepted,rejected,expired'
@@ -540,5 +542,182 @@ class SalesProformaController extends Controller
             'success' => true,
             'message' => 'Proforma status updated successfully'
         ]);
+    }
+
+    /**
+     * Convert proforma to different document types
+     */
+    public function convertToDocument(Request $request, $id)
+    {
+        $user = Auth::user();
+        
+        $decodedId = Hashids::decode($id)[0] ?? null;
+        if (!$decodedId) {
+            abort(404);
+        }
+        
+        $proforma = SalesProforma::with(['customer', 'items'])
+            ->whereHas('customer', function ($query) use ($user) {
+                $query->whereHas('branch', function ($q) use ($user) {
+                    $q->where('company_id', $user->company_id);
+                });
+            })
+            ->when($user->branch_id, function ($query) use ($user) {
+                return $query->where('branch_id', $user->branch_id);
+            })
+            ->findOrFail($decodedId);
+
+        $validator = Validator::make($request->all(), [
+            'document_type' => 'required|in:order,invoice,cash_sale'
+        ]);
+
+        if ($validator->fails()) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Invalid document type'
+            ], 422);
+        }
+
+        try {
+            DB::beginTransaction();
+
+            // Update proforma status to accepted since conversion implies acceptance
+            $proforma->update(['status' => 'accepted']);
+
+            $documentType = $request->document_type;
+            $redirectUrl = '';
+
+            switch ($documentType) {
+                case 'order':
+                    // Create sales order
+                    $order = \App\Models\Sales\SalesOrder::create([
+                        'order_number' => $this->generateOrderNumber(),
+                        'customer_id' => $proforma->customer_id,
+                        'order_date' => now(),
+                        'expected_delivery_date' => $proforma->valid_until,
+                        'status' => 'draft',
+                        'subtotal' => $proforma->subtotal,
+                        'vat_type' => $proforma->vat_type,
+                        'vat_rate' => $proforma->vat_rate,
+                        'vat_amount' => $proforma->vat_amount,
+                        'tax_amount' => $proforma->tax_amount,
+                        'discount_type' => $proforma->discount_type,
+                        'discount_rate' => $proforma->discount_rate,
+                        'discount_amount' => $proforma->discount_amount,
+                        'total_amount' => $proforma->total_amount,
+                        'notes' => $proforma->notes,
+                        'terms_conditions' => $proforma->terms_conditions,
+                        'branch_id' => $proforma->branch_id,
+                        'company_id' => $proforma->company_id,
+                        'created_by' => $user->id,
+                        'proforma_id' => $proforma->id
+                    ]);
+
+                    // Create order items
+                    foreach ($proforma->items as $item) {
+                        // Get the inventory item to get additional details
+                        $inventoryItem = \App\Models\Inventory\Item::find($item->inventory_item_id);
+                        
+                        \App\Models\Sales\SalesOrderItem::create([
+                            'sales_order_id' => $order->id,
+                            'inventory_item_id' => $item->inventory_item_id,
+                            'item_name' => $item->item_name,
+                            'item_code' => $item->item_code,
+                            'quantity' => $item->quantity,
+                            'unit_price' => $item->unit_price,
+                            'unit_of_measure' => $inventoryItem ? $inventoryItem->unit_of_measure : 'each',
+                            'available_stock' => $inventoryItem ? $inventoryItem->current_stock : 0,
+                            'reserved_stock' => 0,
+                            'stock_available' => $inventoryItem ? ($inventoryItem->current_stock >= $item->quantity) : false,
+                            'vat_type' => $item->vat_type,
+                            'vat_rate' => $item->vat_rate,
+                            'vat_amount' => $item->vat_amount,
+                            'discount_type' => $item->discount_type,
+                            'discount_rate' => $item->discount_rate,
+                            'discount_amount' => $item->discount_amount,
+                            'line_total' => $item->line_total,
+                            'notes' => null
+                        ]);
+                    }
+
+                    $redirectUrl = route('sales.orders.show', Hashids::encode($order->id));
+                    break;
+
+                case 'invoice':
+                    // TODO: SalesInvoice model and table need to be created
+                    throw new \Exception('Sales Invoice conversion is not yet implemented. Please create the SalesInvoice model and migration first.');
+                    break;
+
+                case 'cash_sale':
+                    // TODO: CashSale model and table need to be created
+                    throw new \Exception('Cash Sale conversion is not yet implemented. Please create the CashSale model and migration first.');
+                    break;
+            }
+
+            DB::commit();
+
+            return response()->json([
+                'success' => true,
+                'message' => 'Proforma converted to ' . str_replace('_', ' ', $documentType) . ' successfully',
+                'redirect_url' => $redirectUrl
+            ]);
+
+        } catch (\Exception $e) {
+            DB::rollBack();
+            return response()->json([
+                'success' => false,
+                'message' => 'Error converting proforma: ' . $e->getMessage()
+            ], 500);
+        }
+    }
+
+    /**
+     * Generate order number
+     */
+    private function generateOrderNumber()
+    {
+        $lastOrder = \App\Models\Sales\SalesOrder::orderBy('id', 'desc')->first();
+        $lastNumber = $lastOrder ? intval(substr($lastOrder->order_number, -6)) : 0;
+        return 'SO-' . date('Ymd') . str_pad($lastNumber + 1, 6, '0', STR_PAD_LEFT);
+    }
+
+    /**
+     * Generate invoice number
+     */
+    private function generateInvoiceNumber()
+    {
+        // TODO: Implement when SalesInvoice model is created
+        return 'INV-' . date('Ymd') . '000001';
+    }
+
+    /**
+     * Generate cash sale number
+     */
+    private function generateCashSaleNumber()
+    {
+        // TODO: Implement when CashSale model is created
+        return 'CS-' . date('Ymd') . '000001';
+    }
+
+    /**
+     * Export Proforma to PDF
+     */
+    public function exportPdf(string $id)
+    {
+        $user = Auth::user();
+        $decodedId = \Vinkla\Hashids\Facades\Hashids::decode($id)[0] ?? null;
+        if (!$decodedId) abort(404);
+
+        $proforma = SalesProforma::with(['customer', 'items', 'createdBy'])
+            ->where('company_id', $user->company_id)
+            ->when($user->branch_id, fn($q)=>$q->where('branch_id', $user->branch_id))
+            ->findOrFail($decodedId);
+
+        $company = \App\Models\Company::find($user->company_id);
+        $branch = \App\Models\Branch::find($user->branch_id);
+
+        $pdf = \PDF::loadView('sales.proformas.export-pdf', compact('proforma', 'company', 'branch'));
+        $filename = $proforma->proforma_number . '.pdf';
+        return $pdf->download($filename);
     }
 }

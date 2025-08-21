@@ -319,7 +319,7 @@ class RolePermissionController extends Controller
             'settings' => [],
             'customers' => [],
             'loan_management' => [],
-            'cash_collaterals' => [],
+            'cash_deposits' => [],
             'accounting' => [],
             'reports' => [],
             'chat' => [],
@@ -350,7 +350,7 @@ class RolePermissionController extends Controller
             'settings' => [],
             'customers' => [],
             'loan_management' => [],
-            'cash_collaterals' => [],
+            'cash_deposits' => [],
             'accounting' => [],
             'reports' => [],
             'chat' => [],
@@ -383,8 +383,8 @@ class RolePermissionController extends Controller
                 str_contains($name, 'guarantor') || str_contains($name, 'disburse')
             ) {
                 $groups['loan_management'][] = $permission;
-            } elseif (str_contains($name, 'cash collateral')) {
-                $groups['cash_collaterals'][] = $permission;
+            } elseif (str_contains($name, 'cash deposit')) {
+                $groups['cash_deposits'][] = $permission;
             } elseif (
                 str_contains($name, 'accounting') || str_contains($name, 'journal') ||
                 str_contains($name, 'bank') || str_contains($name, 'ledger') ||

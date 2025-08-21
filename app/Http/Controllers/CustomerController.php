@@ -9,9 +9,7 @@ use App\Models\Company;
 use App\Models\Region;
 use App\Models\District;
 use App\Models\User;
-use App\Models\CashCollateralType;
 use App\Models\Filetype;
-use App\Services\LoanPenaltyService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 use Spatie\Permission\Models\Role;
@@ -24,41 +22,30 @@ class CustomerController extends Controller
     public function index()
     {
         $branchId = auth()->user()->branch_id;
-        $borrowerCount = Customer::where('category', 'Borrower')->where('branch_id', $branchId)->count();
-        $guarantorCount = Customer::where('category', 'Guarantor')->where('branch_id', $branchId)->count();
+        $customerCount = Customer::where('branch_id', $branchId)->count();
         $customers = Customer::with(['branch', 'company', 'user', 'region', 'district'])
             ->where('branch_id', $branchId)
             ->latest()
             ->get();
-        return view('customers.index', compact('customers', 'borrowerCount', 'guarantorCount'));
+        return view('customers.index', compact('customers', 'customerCount'));
     }
 
 
 
-    /////////DISPLAY ALL CUSTOMER WITH PENALTY AMOUNT  FOR THEIR LAON ///////
-    public function penaltList()
-    {
-        $customerPenalties = LoanPenaltyService::getCustomerPenaltyBalances();
-        $penaltyBalance = LoanPenaltyService::getTotalPenaltyBalance();
-        return view('customers.penalty', compact('customerPenalties','penaltyBalance'));
-    }
+
 
     // Show form to create a new customer
     public function create()
     {
-        $branchId = auth()->user()->branch_id;
-        $loanOfficers = collect(); // empty by default
-
-        $loanOfficers = User::all();
         $filetypes = Filetype::orderBy('name')->get();
-
-        $collateralTypes = CashCollateralType::where('is_active', 1)->get(); // active types only
         $branches = Branch::all();
         $companies = Company::all();
         $registrars = User::all();
         $regions = Region::all();
+        $collateralTypes = \App\Models\CashDepositAccount::where('is_active', 1)->get();
+        $loanOfficers = User::all();
 
-        return view('customers.create', compact('branches', 'companies', 'registrars', 'regions', 'loanOfficers', 'collateralTypes', 'filetypes'));
+        return view('customers.create', compact('branches', 'companies', 'registrars', 'regions', 'filetypes', 'collateralTypes', 'loanOfficers'));
     }
 
     // Store a new customer
@@ -81,10 +68,6 @@ class CustomerController extends Controller
             'relation' => 'nullable|string|max:255',
             'category' => 'required|in:Guarantor,Borrower',
             'photo' => 'nullable|image|mimes:jpeg,png,jpg,gif|max:2048',
-            'loan_officer_ids' => 'nullable|array',
-            'loan_officer_ids.*' => 'exists:users,id',
-            'has_cash_collateral' => 'nullable|boolean',
-            'collateral_type_id' => 'nullable|exists:cash_collateral_types,id',
 
             // Dynamic filetypes + documents
             'filetypes' => 'nullable|array',
@@ -96,7 +79,7 @@ class CustomerController extends Controller
         $validated = $request->validate($rules);
 
         // Prepare customer data
-        $data = $request->except(['customerNo', 'loan_officer_ids', 'collateral_type_id', 'filetypes', 'documents']);
+        $data = $request->except(['customerNo', 'filetypes', 'documents']);
         $data['category'] = $request->category;
         $password = 12345;
         $date = now()->toDateString();
@@ -107,7 +90,6 @@ class CustomerController extends Controller
         $data['company_id'] = auth()->user()->company_id;
         $data['registrar'] = auth()->id();
         $data['dateRegistered'] = $date;
-        $data['has_cash_collateral'] = $request->has('has_cash_collateral');
 
         // Upload photo
         if ($request->hasFile('photo')) {
@@ -122,29 +104,6 @@ class CustomerController extends Controller
         DB::beginTransaction();
         try {
             $customer = \App\Models\Customer::create($data);
-
-            // Attach loan officers
-            if ($request->has('loan_officer_ids')) {
-                foreach ($request->loan_officer_ids as $officerId) {
-                    DB::table('customer_officer')->insert([
-                        'customer_id' => $customer->id,
-                        'officer_id' => $officerId,
-                        'created_at' => now(),
-                        'updated_at' => now(),
-                    ]);
-                }
-            }
-
-            // Add cash collateral
-            if ($request->has('has_cash_collateral') && $request->input('collateral_type_id')) {
-                \App\Models\CashCollateral::create([
-                    'customer_id' => $customer->id,
-                    'type_id' => $request->input('collateral_type_id'),
-                    'amount' => 0,
-                    'branch_id' => auth()->user()->branch_id,
-                    'company_id' => auth()->user()->company_id,
-                ]);
-            }
 
             // Save uploaded filetypes + documents
             if ($request->has('filetypes') && $request->hasFile('documents')) {
@@ -200,7 +159,7 @@ class CustomerController extends Controller
         $customer = Customer::findOrFail($id);
         $branchId = auth()->user()->branch_id;
         $loanOfficers = \App\Models\User::all();
-        $collateralTypes = \App\Models\CashCollateralType::where('is_active', 1)->get();
+        $collateralTypes = \App\Models\CashDepositAccount::where('is_active', 1)->get();
         $branches = \App\Models\Branch::all();
         $companies = \App\Models\Company::all();
         $registrars = \App\Models\User::all();
@@ -232,8 +191,8 @@ class CustomerController extends Controller
             'password' => 'nullable|min:6',
             'loan_officer_ids' => 'nullable|array',
             'loan_officer_ids.*' => 'exists:users,id',
-            'has_cash_collateral' => 'nullable|boolean',
-            'collateral_type_id' => 'nullable|exists:cash_collateral_types,id', // Made optional
+            'has_cash_deposit' => 'nullable|boolean',
+            'deposit_account_id' => 'nullable|exists:cash_deposit_accounts,id', // Made optional
 
             'filetypes' => 'nullable|array',
             'filetypes.*' => 'exists:filetypes,id',
@@ -241,14 +200,14 @@ class CustomerController extends Controller
             'documents.*' => 'file|mimes:pdf,doc,docx,jpg,jpeg,png|max:5120',
         ]);
 
-        $data = $request->except(['customerNo', 'loan_officer_ids', 'collateral_type_id']);
+        $data = $request->except(['customerNo', 'loan_officer_ids', 'deposit_account_id']);
         $data['category'] = $request->category;
 
         // Set these from logged-in user
         $data['branch_id'] = auth()->user()->branch_id;
         $data['company_id'] = auth()->user()->company_id;
         $data['registrar'] = auth()->id();
-        $data['has_cash_collateral'] = $request->has('has_cash_collateral') ? true : false; // Set boolean value
+        $data['has_cash_deposit'] = $request->has('has_cash_deposit') ? true : false; // Set boolean value
 
         // Hash password only if provided
         if (!empty($request->password)) {
@@ -293,18 +252,18 @@ class CustomerController extends Controller
             }
 
             // Handle cash collateral
-            if ($request->has('has_cash_collateral') && $request->has('collateral_type_id') && $request->collateral_type_id) {
+            if ($request->has('has_cash_deposit') && $request->has('deposit_account_id') && $request->deposit_account_id) {
                 // Check if collateral already exists
-                $existingCollateral = \App\Models\CashCollateral::where('customer_id', $customer->id)->first();
+                $existingDeposit = \App\Models\CashDeposit::where('customer_id', $customer->id)->first();
 
-                if ($existingCollateral) {
-                    $existingCollateral->update([
-                        'type_id' => $request->input('collateral_type_id'),
+                if ($existingDeposit) {
+                    $existingDeposit->update([
+                        'type_id' => $request->input('deposit_account_id'),
                     ]);
                 } else {
-                    \App\Models\CashCollateral::create([
+                    \App\Models\CashDeposit::create([
                         'customer_id' => $customer->id,
-                        'type_id' => $request->input('collateral_type_id'),
+                        'type_id' => $request->input('deposit_account_id'),
                         'amount' => 0,
                         'branch_id' => auth()->user()->branch_id,
                         'company_id' => auth()->user()->company_id,
@@ -312,7 +271,7 @@ class CustomerController extends Controller
                 }
             } else {
                 // If not checked, remove existing collateral
-                \App\Models\CashCollateral::where('customer_id', $customer->id)->delete();
+                \App\Models\CashDeposit::where('customer_id', $customer->id)->delete();
             }
 
             // Sync File Types and Uploaded Documents
@@ -363,7 +322,7 @@ class CustomerController extends Controller
     // Show bulk upload form
     public function bulkUpload()
     {
-        $collateralTypes = CashCollateralType::where('is_active', 1)->get();
+        $collateralTypes = CashDepositAccount::where('is_active', 1)->get();
         return view('customers.bulk-upload', compact('collateralTypes'));
     }
 
@@ -372,12 +331,12 @@ class CustomerController extends Controller
     {
         $request->validate([
             'csv_file' => 'required|file|mimes:csv,txt|max:5120', // 5MB max
-            'has_cash_collateral' => 'nullable|boolean',
-            'collateral_type_id' => 'nullable|exists:cash_collateral_types,id',
+            'has_cash_deposit' => 'nullable|boolean',
+            'deposit_account_id' => 'nullable|exists:cash_deposit_accounts,id',
         ]);
 
-        if ($request->has('has_cash_collateral') && !$request->collateral_type_id) {
-            return back()->withErrors(['collateral_type_id' => 'Please select a collateral type when applying cash collateral.']);
+        if ($request->has('has_cash_deposit') && !$request->deposit_account_id) {
+            return back()->withErrors(['deposit_account_id' => 'Please select a collateral type when applying cash collateral.']);
         }
 
         try {
@@ -443,17 +402,17 @@ class CustomerController extends Controller
                         'company_id' => auth()->user()->company_id,
                         'registrar' => auth()->id(),
                         'dateRegistered' => now()->toDateString(),
-                        'has_cash_collateral' => $request->has('has_cash_collateral'),
+                        'has_cash_deposit' => $request->has('has_cash_deposit'),
                         'category' => 'Borrower', // Always assign Borrower in bulk upload
                     ];
 
                     $customer = Customer::create($customerData);
 
                     // Add cash collateral if selected
-                    if ($request->has('has_cash_collateral') && $request->collateral_type_id) {
-                        \App\Models\CashCollateral::create([
+                    if ($request->has('has_cash_deposit') && $request->deposit_account_id) {
+                        \App\Models\CashDeposit::create([
                             'customer_id' => $customer->id,
-                            'type_id' => $request->collateral_type_id,
+                            'type_id' => $request->deposit_account_id,
                             'amount' => 0,
                             'branch_id' => auth()->user()->branch_id,
                             'company_id' => auth()->user()->company_id,
@@ -475,7 +434,7 @@ class CustomerController extends Controller
             DB::commit();
 
             $message = "Successfully uploaded {$successCount} customers.";
-            if ($request->has('has_cash_collateral')) {
+            if ($request->has('has_cash_deposit')) {
                 $message .= " Cash collateral applied to all customers.";
             }
 

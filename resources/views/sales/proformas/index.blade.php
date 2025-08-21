@@ -118,100 +118,133 @@
 @push('scripts')
 <script>
 $(document).ready(function() {
-    // Initialize DataTable
     const table = $('#proformas-table').DataTable({
         processing: true,
         serverSide: true,
-        ajax: {
-            url: '{{ route("sales.proformas.index") }}',
-            type: 'GET'
-        },
+        ajax: { url: '{{ route("sales.proformas.index") }}', type: 'GET' },
         columns: [
-            { 
-                data: 'proforma_number',
-                render: function(data, type, row) {
-                    return '<a href="' + '{{ route("sales.proformas.show", ":id") }}'.replace(':id', row.id) + '" class="text-primary fw-bold">' + data + '</a>';
-            }
-        },
+            { data: 'proforma_number', render: function(data, type, row){ return '<a href="' + '{{ route("sales.proformas.show", ":id") }}'.replace(':id', row.id) + '" class="text-primary fw-bold">' + data + '</a>'; } },
             { data: 'customer_name' },
             { data: 'formatted_date' },
             { data: 'formatted_valid_until' },
             { data: 'status_badge' },
-            { 
-                data: 'formatted_total',
-                className: 'text-end'
-            },
-            { 
-                data: 'actions',
-                orderable: false,
-                searchable: false
-            }
+            { data: 'formatted_total', className: 'text-end' },
+            { data: 'actions', orderable: false, searchable: false },
         ],
-        order: [[2, 'desc']], // Sort by date descending
+        order: [[2, 'desc']],
         pageLength: 10,
         responsive: true,
-        language: {
-            processing: '<div class="spinner-border text-primary" role="status"><span class="visually-hidden">Loading...</span></div>',
-            search: "Search Proformas:",
-            lengthMenu: "Show _MENU_ proformas per page",
-            info: "Showing _START_ to _END_ of _TOTAL_ proformas",
-            infoEmpty: "Showing 0 to 0 of 0 proformas",
-            infoFiltered: "(filtered from _MAX_ total proformas)",
-            emptyTable: `
-                <div class="text-center text-muted py-4">
-                    <i class="bx bx-file-blank fs-1 d-block mb-2"></i>
-                    <h6>No Proformas Found</h6>
-                    <p class="mb-0">Get started by creating your first proforma</p>
-                    <a href="{{ route('sales.proformas.create') }}" class="btn btn-primary btn-sm mt-2">
-                        <i class="bx bx-plus me-1"></i> Create Proforma
-                    </a>
+    });
+
+    $('#search-input').on('keyup', function(){ table.search(this.value).draw(); });
+
+    const destroyUrlTmpl = '{{ route('sales.proformas.destroy', ':id') }}';
+    const statusUrlTmpl = '{{ route('sales.proformas.update-status', ':id') }}';
+
+    window.convertProforma = function(encodedId, proformaNumber){
+        Swal.fire({
+            title: 'Convert Proforma',
+            text: `Choose what to convert ${proformaNumber} to:`,
+            icon: 'question',
+            showCancelButton: true,
+            confirmButtonText: 'Convert',
+            showDenyButton: true,
+            denyButtonText: 'Cancel',
+            html: `
+                <div class="text-start">
+                    <div class="form-check mb-2">
+                        <input class="form-check-input" type="radio" name="document_type" id="order" value="order" checked>
+                        <label class="form-check-label" for="order">
+                            <i class="bx bx-list-ul text-primary"></i> Sales Order
+                        </label>
+                    </div>
+                    <div class="form-check mb-2">
+                        <input class="form-check-input" type="radio" name="document_type" id="invoice" value="invoice" disabled>
+                        <label class="form-check-label text-muted" for="invoice">
+                            <i class="bx bx-receipt text-muted"></i> Sales Invoice <small>(Coming Soon)</small>
+                        </label>
+                    </div>
+                    <div class="form-check mb-2">
+                        <input class="form-check-input" type="radio" name="document_type" id="cash_sale" value="cash_sale" disabled>
+                        <label class="form-check-label text-muted" for="cash_sale">
+                            <i class="bx bx-money text-muted"></i> Cash Sale <small>(Coming Soon)</small>
+                        </label>
+                    </div>
                 </div>
-            `
-        }
-    });
-
-    // Search functionality
-    $('#search-input').on('keyup', function() {
-        table.search(this.value).draw();
-    });
-
-    // Refresh table when needed
-    function refreshTable() {
-        table.ajax.reload(null, false);
-    }
-
-    // Global function to be called from other scripts
-    window.refreshProformasTable = refreshTable;
-
-    // Delete Proforma function (called from action buttons)
-    window.deleteProforma = function(id, name) {
-        if (!confirm(`Are you sure you want to delete proforma "${name}"? This action cannot be undone.`)) {
-            return;
-        }
-        
-        $.ajax({
-            url: `/proformas/${id}`,
-                    type: 'DELETE',
-                    data: {
-                        _token: '{{ csrf_token() }}'
-                    },
-                    success: function(response) {
-                        if (response.success) {
-                            table.ajax.reload();
-                    alert('Proforma deleted successfully');
-                        } else {
-                    alert('Error: ' + response.message);
-                        }
-                    },
-            error: function(xhr) {
-                alert('Error deleting proforma. Please try again.');
-    }
+            `,
+            preConfirm: () => {
+                const selectedType = document.querySelector('input[name="document_type"]:checked').value;
+                return selectedType;
+            }
+        }).then((result)=>{
+            if(!result.isConfirmed) return;
+            
+            const documentType = result.value;
+            $.ajax({
+                url: '{{ route("sales.proformas.convert", ":id") }}'.replace(':id', encodedId),
+                type: 'POST',
+                data: { 
+                    _token: '{{ csrf_token() }}', 
+                    document_type: documentType 
+                },
+                success: function(resp){
+                    if(resp.success){
+                        Swal.fire({
+                            title: 'Converted Successfully!',
+                            text: resp.message,
+                            icon: 'success',
+                            showCancelButton: true,
+                            confirmButtonText: 'View Document',
+                            cancelButtonText: 'Stay Here'
+                        }).then((result) => {
+                            if(result.isConfirmed && resp.redirect_url){
+                                window.location.href = resp.redirect_url;
+                            } else {
+                                table.ajax.reload(null, false);
+                            }
+                        });
+                    } else {
+                        Swal.fire('Error', resp.message || 'Failed to convert proforma', 'error');
+                    }
+                },
+                error: function(xhr){
+                    Swal.fire('Error', xhr.responseJSON?.message || 'Failed to convert proforma', 'error');
+                }
+            });
         });
-    };
+    }
 
-
-
-
+    window.deleteProforma = function(encodedId, proformaNumber){
+        Swal.fire({
+            title: 'Delete Proforma?',
+            text: `This will soft-delete ${proformaNumber}. You can restore later if needed.`,
+            icon: 'warning',
+            showCancelButton: true,
+            confirmButtonText: 'Yes, delete',
+        }).then((result)=>{
+            if(!result.isConfirmed) return;
+            $.ajax({
+                url: destroyUrlTmpl.replace(':id', encodedId),
+                type: 'DELETE',
+                data: { _token: '{{ csrf_token() }}' },
+                success: function(resp){
+                    if(resp.success){
+                        Swal.fire('Deleted', 'Proforma deleted successfully.', 'success');
+                        table.ajax.reload(null, false);
+                    } else {
+                        Swal.fire('Error', resp.message || 'Failed to delete', 'error');
+                    }
+                },
+                error: function(xhr){
+                    if(xhr.status === 422){
+                        Swal.fire('Not Allowed', 'Only draft proformas can be deleted.', 'info');
+                    } else {
+                        Swal.fire('Error', 'Failed to delete proforma', 'error');
+                    }
+                }
+            });
+        });
+    }
 });
 </script>
 @endpush

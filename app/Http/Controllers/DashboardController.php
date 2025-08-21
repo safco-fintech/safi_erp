@@ -12,7 +12,7 @@ use App\Models\Journal;
 use App\Models\Payment;
 use App\Models\Penalty;
 use App\Models\Receipt;
-use App\Services\LoanPenaltyService;
+
 
 class DashboardController extends Controller
 {
@@ -69,7 +69,7 @@ class DashboardController extends Controller
         ')
         ->first();
 
-        $penaltyBalance = LoanPenaltyService::getTotalPenaltyBalance();
+        $penaltyBalance = 0; // Removed loan penalty service
         info('penaltyBalance'.$penaltyBalance);
         
         // Get previous year comparative data

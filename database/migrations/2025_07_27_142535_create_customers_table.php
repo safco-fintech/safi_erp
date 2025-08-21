@@ -42,7 +42,7 @@ return new class extends Migration {
             $table->string('relation')->nullable();
             $table->string('photo')->nullable();
             $table->string('document')->nullable();
-            $table->boolean('has_cash_collateral')->default(false); // Changed to boolean with default
+            $table->boolean('has_cash_deposit')->default(false); // Changed to boolean with default
 
             $table->timestamps();
         });

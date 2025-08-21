@@ -129,8 +129,8 @@
                                                     <div class="col-md-6 mb-3">
                                                         <div class="form-check">
                                                             <input type="checkbox" class="form-check-input" value="1"
-                                                                name="has_cash_collateral" id="has_cash_collateral">
-                                                            <label class="form-check-label" for="has_cash_collateral">
+                                                                name="has_cash_deposit" id="has_cash_deposit">
+                                                            <label class="form-check-label" for="has_cash_deposit">
                                                                 Apply Cash Collateral to All Customers
                                                             </label>
                                                         </div>
@@ -139,7 +139,7 @@
                                                     <div class="col-md-6 mb-3" id="collateral-type-container"
                                                         style="display: none;">
                                                         <label class="form-label">Collateral Type</label>
-                                                        <select name="collateral_type_id" class="form-select">
+                                                        <select name="deposit_account_id" class="form-select">
                                                             <option value="">Select Collateral Type</option>
                                                             @foreach($collateralTypes as $type)
                                                                 <option value="{{ $type->id }}">{{ $type->name }}</option>
@@ -174,7 +174,7 @@
 @push('scripts')
     <script>
         document.addEventListener('DOMContentLoaded', function () {
-            const checkbox = document.querySelector('#has_cash_collateral');
+            const checkbox = document.querySelector('#has_cash_deposit');
             const collateralContainer = document.querySelector('#collateral-type-container');
             const form = document.querySelector('#bulkUploadForm');
             const submitBtn = document.querySelector('#submitBtn');

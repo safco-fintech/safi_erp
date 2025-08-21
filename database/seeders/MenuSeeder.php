@@ -68,22 +68,14 @@ class MenuSeeder extends Seeder
                 ],
                 'hiddenRoutes' => ['sales.proformas.index', 'sales.proformas.create', 'sales.proformas.edit', 'sales.proformas.destroy', 'sales.proformas.show', 'sales.proformas.store', 'sales.proformas.update', 'sales.test-auth'],
             ],
-            'Loan Management' => [
-                'icon' => 'bx bx-credit-card',
-                'visibleRoutes' => [
-                    ['name' => 'Loan Products', 'route' => 'loan-products.index'],
-                    ['name' => 'Groups', 'route' => 'groups.index'],
-                    ['name' => 'Loans', 'route' => 'loans.index'],
-                ],
-                'hiddenRoutes' => ['loan-products.edit', 'loan-products.destroy', 'loan-products.show', 'groups.edit', 'groups.destroy', 'groups.show', 'groups.create', 'groups.payment', 'loans.edit', 'loans.destroy', 'loans.show', 'loans.create', 'loans.list'],
-            ],
-            'Cash Collaterals' => [
+
+            'Cash Deposits' => [
                 'icon' => 'bx bx-outline',
                 'visibleRoutes' => [
-                    ['name' => 'Cash Collateral Types', 'route' => 'cash_collateral_types.index'],
-                    ['name' => 'Cash Collaterals', 'route' => 'cash_collaterals.index'],
+                    ['name' => 'Cash Deposit Accounts', 'route' => 'cash_deposit_accounts.index'],
+                    ['name' => 'Cash Deposits', 'route' => 'cash_deposits.index'],
                 ],
-                'hiddenRoutes' => ['cash_collateral_types.create', 'cash_collateral_types.edit', 'cash_collateral_types.destroy', 'cash_collateral_types.show', 'cash_collaterals.create', 'cash_collaterals.edit', 'cash_collaterals.destroy', 'cash_collaterals.show'],
+                'hiddenRoutes' => ['cash_deposit_accounts.create', 'cash_deposit_accounts.edit', 'cash_deposit_accounts.destroy', 'cash_deposit_accounts.show', 'cash_deposits.create', 'cash_deposits.edit', 'cash_deposits.destroy', 'cash_deposits.show'],
             ],
 
             'Accounting' => [
@@ -117,7 +109,7 @@ class MenuSeeder extends Seeder
                 'visibleRoutes' => [
                     ['name' => 'Accounting Reports', 'route' => 'reports.index'],
                     ['name' => 'Sales Reports', 'route' => 'reports.sales'],
-                    ['name' => 'Loans Reports', 'route' => 'reports.loans'],
+
                     ['name' => 'Customer Reports', 'route' => 'reports.customers'],
                     ['name' => 'Transaction Reports', 'route' => 'reports.transactions'],
                 ],

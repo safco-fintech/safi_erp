@@ -189,7 +189,7 @@ The bulk upload feature allows you to import multiple customers at once using a 
 ## Features
 - **CSV Upload**: Upload customer data in CSV format
 - **Sample Download**: Download a sample CSV file with the correct format
-- **Cash Collateral**: Option to apply cash collateral to all uploaded customers
+- **Cash Deposit**: Option to apply cash deposit to all uploaded customers
 - **Validation**: Comprehensive validation of CSV data
 - **Error Handling**: Detailed error reporting for failed rows
 - **Progress Feedback**: Visual feedback during upload process
@@ -228,8 +228,8 @@ The CSV file must contain the following columns:
 
 ### 4. Upload Process
 1. Select your prepared CSV file
-2. Choose cash collateral options (optional):
-   - Check "Apply Cash Collateral to All Customers"
+2. Choose cash deposit options (optional):
+- Check "Apply Cash Deposit to All Customers"
    - Select collateral type if checked
 3. Click "Upload Customers"
 4. Wait for processing (button will show "Uploading...")
@@ -275,7 +275,7 @@ The system provides detailed error messages for:
 - Branch and company are set from logged-in user
 - Registrar is set to current user
 - Registration date is set to current date
-- Cash collateral amount is set to 0 initially
+- Cash deposit amount is set to 0 initially
 - Region and District can be updated later through customer edit form
 
 ---

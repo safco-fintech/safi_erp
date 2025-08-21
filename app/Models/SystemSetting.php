@@ -177,7 +177,6 @@ class SystemSetting extends Model
             'log_level' => ['value' => config('logging.default'), 'type' => 'string', 'group' => 'maintenance', 'label' => 'Log Level'],
             
             // Microfinance Specific Settings
-            'loan_interest_rate_default' => ['value' => 12.5, 'type' => 'string', 'group' => 'microfinance', 'label' => 'Default Loan Interest Rate (%)'],
             'loan_processing_fee' => ['value' => 2.0, 'type' => 'string', 'group' => 'microfinance', 'label' => 'Loan Processing Fee (%)'],
             'savings_interest_rate' => ['value' => 5.0, 'type' => 'string', 'group' => 'microfinance', 'label' => 'Savings Interest Rate (%)'],
             'minimum_savings_balance' => ['value' => 100, 'type' => 'string', 'group' => 'microfinance', 'label' => 'Minimum Savings Balance'],

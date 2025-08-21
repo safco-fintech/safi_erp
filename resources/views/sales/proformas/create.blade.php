@@ -90,12 +90,14 @@
                                             <td></td>
                                             <td></td>
                                         </tr>
+                                        <input type="hidden" name="subtotal" id="subtotal-input" value="0">
                                         <tr id="vat-row" style="display: none;">
                                             <td colspan="5" class="text-end"><strong>VAT (<span id="vat-rate-display">0</span>%):</strong></td>
                                             <td><strong id="vat-amount">0.00</strong></td>
                                             <td></td>
                                             <td></td>
                                         </tr>
+                                        <input type="hidden" name="vat_amount" id="vat-amount-input" value="0">
                                         <tr>
                                             <td colspan="5" class="text-end"><strong>Additional Tax:</strong></td>
                                             <td>
@@ -120,6 +122,7 @@
                                             <td></td>
                                             <td></td>
                                         </tr>
+                                        <input type="hidden" name="total_amount" id="total-amount-input" value="0">
                                     </tfoot>
                                 </table>
                             </div>
@@ -379,12 +382,15 @@ $(document).ready(function() {
                 <td>
                     <strong>${itemName}</strong><br>
                     <small class="text-muted">${itemCode}</small>
-                    <input type="hidden" name="items[${itemCounter}][item_id]" value="${itemId}">
+                    <input type="hidden" name="items[${itemCounter}][inventory_item_id]" value="${itemId}">
                     <input type="hidden" name="items[${itemCounter}][description]" value="${description}">
-                    <input type="hidden" name="items[${itemCounter}][item_vat_type]" value="${itemVatType}">
-                    <input type="hidden" name="items[${itemCounter}][item_vat_rate]" value="${itemVatRate}">
+                    <input type="hidden" name="items[${itemCounter}][vat_type]" value="${itemVatType}">
+                    <input type="hidden" name="items[${itemCounter}][vat_rate]" value="${itemVatRate}">
+                    <input type="hidden" name="items[${itemCounter}][vat_amount]" value="${itemVatAmount}">
                     <input type="hidden" name="items[${itemCounter}][discount_type]" value="${discountType}">
-                    <input type="hidden" name="items[${itemCounter}][discount_percentage]" value="${discountPercentage}">
+                    <input type="hidden" name="items[${itemCounter}][discount_rate]" value="${discountPercentage}">
+                    <input type="hidden" name="items[${itemCounter}][discount_amount]" value="${discountAmount}">
+                    <input type="hidden" name="items[${itemCounter}][line_total]" value="${lineTotal}">
                 </td>
                 <td>
                     <input type="number" class="form-control item-quantity" 
@@ -490,17 +496,25 @@ $(document).ready(function() {
         const quantity = parseFloat($(`input[name="items[${row}][quantity]"]`).val()) || 0;
         const unitPrice = parseFloat($(`input[name="items[${row}][unit_price]"]`).val()) || 0;
         const discountAmount = parseFloat($(`input[name="items[${row}][discount_amount]"]`).val()) || 0;
-        const itemVatType = $(`input[name="items[${row}][item_vat_type]"]`).val();
-        const itemVatRate = parseFloat($(`input[name="items[${row}][item_vat_rate]"]`).val()) || 0;
+        const itemVatType = $(`input[name="items[${row}][vat_type]"]`).val();
+        const itemVatRate = parseFloat($(`input[name="items[${row}][vat_rate]"]`).val()) || 0;
         
         let lineTotal = (quantity * unitPrice) - discountAmount;
+        let itemVatAmount = 0;
         
         // Apply individual item VAT
         if (itemVatType === 'vat_inclusive' && itemVatRate > 0) {
             // VAT is already included in the line total
+            const vatFactor = itemVatRate / 100;
+            itemVatAmount = lineTotal * vatFactor / (1 + vatFactor);
         } else if (itemVatType === 'vat_exclusive' && itemVatRate > 0) {
-            lineTotal += lineTotal * (itemVatRate / 100);
+            itemVatAmount = lineTotal * (itemVatRate / 100);
+            lineTotal += itemVatAmount;
         }
+        
+        // Update hidden fields
+        $(`input[name="items[${row}][vat_amount]"]`).val(itemVatAmount.toFixed(2));
+        $(`input[name="items[${row}][line_total]"]`).val(lineTotal.toFixed(2));
         
         $(`tr[data-row-id="${row}"] .item-total`).text(`${lineTotal.toFixed(2)}`);
     }
@@ -512,8 +526,8 @@ $(document).ready(function() {
         // Calculate subtotal and individual VAT amounts
         $('.item-total').each(function(index) {
             const rowId = $(this).closest('tr').data('row-id');
-            const itemVatType = $(`input[name="items[${rowId}][item_vat_type]"]`).val();
-            const itemVatRate = parseFloat($(`input[name="items[${rowId}][item_vat_rate]"]`).val()) || 0;
+            const itemVatType = $(`input[name="items[${rowId}][vat_type]"]`).val();
+            const itemVatRate = parseFloat($(`input[name="items[${rowId}][vat_rate]"]`).val()) || 0;
             const lineTotal = parseFloat($(this).text()) || 0;
             
             if (itemVatType === 'vat_inclusive' && itemVatRate > 0) {
@@ -540,9 +554,12 @@ $(document).ready(function() {
         const total = subtotal + tax + totalVatFromItems - discount;
 
         $('#subtotal').text(`${subtotal.toFixed(2)}`);
+        $('#subtotal-input').val(subtotal.toFixed(2));
         $('#vat-amount').text(`${totalVatFromItems.toFixed(2)}`);
+        $('#vat-amount-input').val(totalVatFromItems.toFixed(2));
         $('#vat-rate-display').text('Mixed');
         $('#total-amount').text(`${total.toFixed(2)}`);
+        $('#total-amount-input').val(total.toFixed(2));
     }
 
     function resetItemModal() {

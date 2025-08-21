@@ -84,9 +84,7 @@ use Vinkla\Hashids\Facades\Hashids;
                                     <a href="{{ route('customers.create') }}" class="btn btn-primary">
                                         <i class="bx bx-user-plus me-1"></i> Create Customer
                                     </a>
-                                    <a href="{{ route('loans.create') }}" class="btn btn-success">
-                                        <i class="bx bx-money me-1"></i> Create Loan
-                                    </a>
+
                                 </div>
                             </div>
                         </div>

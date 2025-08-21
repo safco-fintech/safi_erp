@@ -77,10 +77,17 @@
                                 <a href="{{ route('sales.proformas.edit', Hashids::encode($proforma->id)) }}" class="btn btn-warning">
                                     <i class="bx bx-edit me-1"></i> Edit Proforma
                                 </a>
-                                <button type="button" class="btn btn-info" onclick="updateStatus('sent')">
-                                    <i class="bx bx-send me-1"></i> Mark as Sent
+                                <button type="button" class="btn btn-info" onclick="convertProforma()">
+                                    <i class="bx bx-transfer me-1"></i> Convert Proforma
+                                </button>
+                                <button type="button" class="btn btn-danger" onclick="deleteProforma()">
+                                    <i class="bx bx-trash me-1"></i> Delete Proforma
                                 </button>
                             @endif
+                            
+                            <a href="{{ route('sales.proformas.export-pdf', \Vinkla\Hashids\Facades\Hashids::encode($proforma->id)) }}" class="btn btn-danger">
+                                <i class="bx bxs-file-pdf me-1"></i> Export PDF
+                            </a>
 
                             @if($proforma->status === 'sent')
                                 <button type="button" class="btn btn-success" onclick="updateStatus('accepted')">
@@ -92,17 +99,11 @@
                             @endif
 
                             @if($proforma->status === 'accepted')
-                                @can('create sales order')
-                                <a href="{{ route('sales.orders.create', ['proforma_id' => Hashids::encode($proforma->id)]) }}" class="btn btn-primary">
-                                    <i class="bx bx-cart me-1"></i> Convert to Order
-                                </a>
-                                @endcan
-                            @endif
-
-                            @if($proforma->status === 'draft')
-                                <button type="button" class="btn btn-danger" onclick="deleteProforma()">
-                                    <i class="bx bx-trash me-1"></i> Delete Proforma
-                                </button>
+                                <div class="alert alert-success">
+                                    <i class="bx bx-check-circle me-2"></i>
+                                    <strong>Proforma Accepted</strong><br>
+                                    <small class="text-muted">This proforma has been converted to a sales order.</small>
+                                </div>
                             @endif
 
                             <a href="{{ route('sales.proformas.index') }}" class="btn btn-secondary">
@@ -222,51 +223,124 @@
 @push('scripts')
 <script>
 function updateStatus(status) {
-    if (!confirm('Are you sure you want to update the proforma status to ' + status.toUpperCase() + '?')) {
-        return;
-    }
+    Swal.fire({
+        title: 'Are you sure?',
+        text: 'Mark proforma as ' + status.toUpperCase() + '?',
+        icon: 'question',
+        showCancelButton: true,
+        confirmButtonText: 'Yes, proceed'
+    }).then((result)=>{
+        if(!result.isConfirmed) return;
+        $.ajax({
+            url: '{{ route("sales.proformas.update-status", \Vinkla\Hashids\Facades\Hashids::encode($proforma->id)) }}',
+            type: 'PATCH',
+            data: { status: status, _token: '{{ csrf_token() }}' },
+            success: function(response) {
+                if (response.success) {
+                    Swal.fire('Updated','Status updated successfully','success').then(()=>location.reload());
+                } else {
+                    Swal.fire('Error', response.message || 'Failed to update status', 'error');
+                }
+            },
+            error: function() { Swal.fire('Error', 'Error updating status. Please try again.', 'error'); }
+        });
+    });
+}
 
-    $.ajax({
-        url: '{{ route("sales.proformas.update-status", $proforma->id) }}',
-        type: 'PATCH',
-        data: {
-            status: status,
-            _token: '{{ csrf_token() }}'
-        },
-        success: function(response) {
-            if (response.success) {
-                location.reload();
-            } else {
-                alert('Error: ' + response.message);
-            }
-        },
-        error: function(xhr) {
-            alert('Error updating status. Please try again.');
+function convertProforma() {
+    Swal.fire({
+        title: 'Convert Proforma',
+        text: 'Choose what to convert {{ $proforma->proforma_number }} to:',
+        icon: 'question',
+        confirmButtonText: 'Convert',
+        showDenyButton: true,
+        denyButtonText: 'Cancel',
+        html: `
+            <div class="text-start">
+                <div class="form-check mb-2">
+                    <input class="form-check-input" type="radio" name="document_type" id="order" value="order" checked>
+                    <label class="form-check-label" for="order">
+                        <i class="bx bx-list-ul text-primary"></i> Sales Order
+                    </label>
+                </div>
+                <div class="form-check mb-2">
+                    <input class="form-check-input" type="radio" name="document_type" id="invoice" value="invoice" disabled>
+                    <label class="form-check-label text-muted" for="invoice">
+                        <i class="bx bx-receipt text-muted"></i> Sales Invoice <small>(Coming Soon)</small>
+                    </label>
+                </div>
+                <div class="form-check mb-2">
+                    <input class="form-check-input" type="radio" name="document_type" id="cash_sale" value="cash_sale" disabled>
+                    <label class="form-check-label text-muted" for="cash_sale">
+                        <i class="bx bx-money text-muted"></i> Cash Sale <small>(Coming Soon)</small>
+                    </label>
+                </div>
+            </div>
+        `,
+        preConfirm: () => {
+            const selectedType = document.querySelector('input[name="document_type"]:checked').value;
+            return selectedType;
         }
+    }).then((result)=>{
+        if(!result.isConfirmed) return;
+        
+        const documentType = result.value;
+        $.ajax({
+            url: '{{ route("sales.proformas.convert", \Vinkla\Hashids\Facades\Hashids::encode($proforma->id)) }}',
+            type: 'POST',
+            data: { 
+                _token: '{{ csrf_token() }}', 
+                document_type: documentType 
+            },
+            success: function(resp){
+                if(resp.success){
+                    Swal.fire({
+                        title: 'Converted Successfully!',
+                        text: resp.message,
+                        icon: 'success',
+                        showCancelButton: true,
+                        confirmButtonText: 'View Document',
+                        cancelButtonText: 'Stay Here'
+                    }).then((result) => {
+                        if(result.isConfirmed && resp.redirect_url){
+                            window.location.href = resp.redirect_url;
+                        } else {
+                            location.reload();
+                        }
+                    });
+                } else {
+                    Swal.fire('Error', resp.message || 'Failed to convert proforma', 'error');
+                }
+            },
+            error: function(xhr){
+                Swal.fire('Error', xhr.responseJSON?.message || 'Failed to convert proforma', 'error');
+            }
+        });
     });
 }
 
 function deleteProforma() {
-    if (!confirm('Are you sure you want to delete this proforma? This action cannot be undone.')) {
-        return;
-    }
-
-    $.ajax({
-        url: '{{ route("sales.proformas.destroy", $proforma->id) }}',
-        type: 'DELETE',
-        data: {
-            _token: '{{ csrf_token() }}'
-        },
-        success: function(response) {
-            if (response.success) {
-                window.location.href = '{{ route("sales.proformas.index") }}';
-            } else {
-                alert('Error: ' + response.message);
-            }
-        },
-        error: function(xhr) {
-            alert('Error deleting proforma. Please try again.');
-        }
+    Swal.fire({
+        title: 'Delete Proforma?',
+        text: 'This will soft-delete {{ $proforma->proforma_number }}. You can restore later if needed.',
+        icon: 'warning',
+        showCancelButton: true,
+        confirmButtonText: 'Yes, delete'
+    }).then((result)=>{
+        if(!result.isConfirmed) return;
+        $.ajax({
+            url: '{{ route("sales.proformas.destroy", \Vinkla\Hashids\Facades\Hashids::encode($proforma->id)) }}',
+            type: 'DELETE',
+            data: { _token: '{{ csrf_token() }}' },
+            success: function(response) {
+                if (response.success) {
+                    Swal.fire('Deleted','Proforma deleted successfully','success').then(()=>{ window.location.href = '{{ route("sales.proformas.index") }}'; });
+                } else {
+                    Swal.fire('Error', response.message || 'Failed to delete', 'error');
+                }
+            },
+            error: function() { Swal.fire('Error', 'Error deleting proforma. Please try again.', 'error'); }
+        });
     });
 }
 </script>

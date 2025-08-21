@@ -1,6 +1,6 @@
 @extends('layouts.main')
 
-@section('title', 'Edit Proforma - ' . $proforma->proforma_number)
+@section('title', 'Edit Sales Proforma')
 
 @section('content')
 <div class="page-wrapper">
@@ -9,388 +9,478 @@
             ['label' => 'Dashboard', 'url' => route('dashboard'), 'icon' => 'bx bx-home'],
             ['label' => 'Sales', 'url' => route('sales.index'), 'icon' => 'bx bx-shopping-bag'],
             ['label' => 'Proformas', 'url' => route('sales.proformas.index'), 'icon' => 'bx bx-file-blank'],
-            ['label' => 'Edit ' . $proforma->proforma_number, 'url' => '#', 'icon' => 'bx bx-edit']
-        ]" />
-        <h6 class="mb-0 text-uppercase">EDIT PROFORMA</h6>
-        <hr />
+			['label' => 'Edit', 'url' => '#', 'icon' => 'bx bx-edit']
+		]" />
 
-        <form id="proformaForm" method="POST" action="{{ route('sales.proformas.update', $proforma->id) }}">
+		<div class="card">
+			<div class="card-header bg-primary text-white">
+				<h5 class="mb-0"><i class="bx bx-file-blank me-2"></i>Edit Sales Proforma: {{ $proforma->proforma_number }}</h5>
+			</div>
+			<div class="card-body">
+				<form id="proforma-form" action="{{ route('sales.proformas.update', \Vinkla\Hashids\Facades\Hashids::encode($proforma->id)) }}" method="POST">
             @csrf
             @method('PUT')
-            
             <div class="row">
-                <div class="col-lg-8">
-                    <!-- Proforma Details -->
-                    <div class="card">
-                        <div class="card-body">
-                            <h6 class="text-primary mb-3">Proforma Details</h6>
-                            <div class="row">
+						<!-- Customer Information -->
                                 <div class="col-md-6">
                                     <div class="mb-3">
                                         <label for="customer_id" class="form-label">Customer <span class="text-danger">*</span></label>
-                                        <select class="form-select" id="customer_id" name="customer_id" required>
+								<select class="form-select select2-single" id="customer_id" name="customer_id" required>
                                             <option value="">Select Customer</option>
                                             @foreach($customers as $customer)
-                                                <option value="{{ $customer->id }}" {{ $proforma->customer_id == $customer->id ? 'selected' : '' }}>
-                                                    {{ $customer->name }} - {{ $customer->phone ?? 'N/A' }}
-                                                </option>
+										<option value="{{ $customer->id }}" {{ $proforma->customer_id == $customer->id ? 'selected' : '' }}>{{ $customer->name }}</option>
                                             @endforeach
                                         </select>
+								<div class="invalid-feedback"></div>
                                     </div>
                                 </div>
-                                <div class="col-md-6">
-                                    <div class="mb-3">
-                                        <label for="proforma_number" class="form-label">Proforma Number</label>
-                                        <input type="text" class="form-control" id="proforma_number" value="{{ $proforma->proforma_number }}" readonly>
-                                    </div>
-                                </div>
-                            </div>
-                            <div class="row">
-                                <div class="col-md-6">
+
+						<div class="col-md-3">
                                     <div class="mb-3">
                                         <label for="proforma_date" class="form-label">Proforma Date <span class="text-danger">*</span></label>
                                         <input type="date" class="form-control" id="proforma_date" name="proforma_date" value="{{ $proforma->proforma_date->format('Y-m-d') }}" required>
+								<div class="invalid-feedback"></div>
                                     </div>
                                 </div>
-                                <div class="col-md-6">
+
+						<div class="col-md-3">
                                     <div class="mb-3">
                                         <label for="valid_until" class="form-label">Valid Until <span class="text-danger">*</span></label>
                                         <input type="date" class="form-control" id="valid_until" name="valid_until" value="{{ $proforma->valid_until->format('Y-m-d') }}" required>
-                                    </div>
-                                </div>
+								<div class="invalid-feedback"></div>
                             </div>
                         </div>
                     </div>
 
-                    <!-- Proforma Items -->
-                    <div class="card">
-                        <div class="card-body">
-                            <div class="d-flex justify-content-between align-items-center mb-3">
-                                <h6 class="text-primary mb-0">Proforma Items</h6>
-                                <button type="button" class="btn btn-primary btn-sm" onclick="addItem()">
-                                    <i class="bx bx-plus"></i> Add Item
+					<!-- Items Section -->
+					<div class="card mt-4">
+						<div class="card-header">
+							<div class="d-flex justify-content-between align-items-center">
+								<h6 class="mb-0">Items</h6>
+								<button type="button" class="btn btn-primary btn-sm" id="add-item">
+									<i class="bx bx-plus me-1"></i>Add Item
                                 </button>
                             </div>
+						</div>
+						<div class="card-body">
                             <div class="table-responsive">
-                                <table class="table table-bordered" id="itemsTable">
-                                    <thead class="table-light">
-                                        <tr>
-                                            <th>Item</th>
-                                            <th width="100">Quantity</th>
-                                            <th width="120">Unit Price</th>
-                                            <th width="80">VAT %</th>
-                                            <th width="80">Discount %</th>
-                                            <th width="120">Line Total</th>
-                                            <th width="60">Action</th>
+								<table class="table" id="items-table">
+									<thead>
+										<tr>
+											<th width="20%">Item</th>
+											<th width="12%">Quantity</th>
+											<th width="12%">Unit Price</th>
+											<th width="10%">Discount</th>
+											<th width="10%">VAT</th>
+											<th width="12%">Total</th>
+											<th width="10%">Action</th>
+											<th width="4%"></th>
                                         </tr>
                                     </thead>
-                                    <tbody id="itemsTableBody">
-                                        @foreach($proforma->items as $index => $item)
-                                            <tr class="item-row" data-index="{{ $index }}">
-                                                <td>
-                                                    <select class="form-select item-select" name="items[{{ $index }}][inventory_item_id]" required>
-                                                        <option value="">Select Item</option>
-                                                        @foreach($inventoryItems as $inventoryItem)
-                                                            <option value="{{ $inventoryItem->id }}" 
-                                                                data-price="{{ $inventoryItem->unit_price }}"
-                                                                data-stock="{{ $inventoryItem->current_stock }}"
-                                                                {{ $item->inventory_item_id == $inventoryItem->id ? 'selected' : '' }}>
-                                                                {{ $inventoryItem->name }} ({{ $inventoryItem->code }})
-                                                            </option>
-                                                        @endforeach
-                                                    </select>
-                                                    <input type="hidden" name="items[{{ $index }}][item_name]" value="{{ $item->item_name }}">
-                                                    <input type="hidden" name="items[{{ $index }}][item_code]" value="{{ $item->item_code }}">
+									<tbody id="items-tbody">
+										@php($row = 0)
+										@foreach($proforma->items as $pi)
+											<tr data-item-id="{{ $pi->inventory_item_id }}" data-row-id="{{ $row }}">
+												<td>
+													<strong>{{ $pi->item_name }}</strong><br>
+													<small class="text-muted">{{ $pi->item_code }}</small>
+													<input type="hidden" name="items[{{ $row }}][inventory_item_id]" value="{{ $pi->inventory_item_id }}">
+													<input type="hidden" name="items[{{ $row }}][vat_type]" value="{{ $pi->vat_type }}">
+													<input type="hidden" name="items[{{ $row }}][vat_rate]" value="{{ $pi->vat_rate }}">
+													<input type="hidden" name="items[{{ $row }}][vat_amount]" value="{{ $pi->vat_amount }}">
+													<input type="hidden" name="items[{{ $row }}][discount_type]" value="{{ $pi->discount_type }}">
+													<input type="hidden" name="items[{{ $row }}][discount_rate]" value="{{ $pi->discount_rate }}">
+													<input type="hidden" name="items[{{ $row }}][discount_amount]" value="{{ $pi->discount_amount }}">
+													<input type="hidden" name="items[{{ $row }}][line_total]" value="{{ number_format($pi->line_total, 2, '.', '') }}">
                                                 </td>
                                                 <td>
-                                                    <input type="number" class="form-control quantity" name="items[{{ $index }}][quantity]" 
-                                                        value="{{ $item->quantity }}" min="0.01" step="0.01" required>
+												<input type="number" class="form-control item-quantity" name="items[{{ $row }}][quantity]" value="{{ number_format($pi->quantity, 2, '.', '') }}" step="0.01" min="0.01" data-row="{{ $row }}">
                                                 </td>
                                                 <td>
-                                                    <input type="number" class="form-control unit-price" name="items[{{ $index }}][unit_price]" 
-                                                        value="{{ $item->unit_price }}" min="0" step="0.01" required>
+												<input type="number" class="form-control item-price" name="items[{{ $row }}][unit_price]" value="{{ number_format($pi->unit_price, 2, '.', '') }}" step="0.01" min="0" data-row="{{ $row }}">
                                                 </td>
                                                 <td>
-                                                    <input type="number" class="form-control vat-rate" name="items[{{ $index }}][vat_rate]" 
-                                                        value="{{ $item->vat_rate }}" min="0" max="100" step="0.01">
+												<input type="number" class="form-control item-discount" name="items[{{ $row }}][discount_amount]" value="{{ number_format($pi->discount_amount, 2, '.', '') }}" step="0.01" min="0" data-row="{{ $row }}">
                                                 </td>
                                                 <td>
-                                                    <input type="number" class="form-control discount-rate" name="items[{{ $index }}][discount_rate]" 
-                                                        value="{{ $item->discount_rate }}" min="0" max="100" step="0.01">
+												<small class="text-muted">{{ $pi->vat_type === 'no_vat' ? 'No VAT' : ($pi->vat_rate.'% '.$pi->vat_type) }}</small>
                                                 </td>
                                                 <td>
-                                                    <input type="text" class="form-control line-total" name="items[{{ $index }}][line_total]" 
-                                                        value="{{ $item->line_total }}" readonly>
+												<span class="item-total">{{ number_format($pi->line_total, 2, '.', '') }}</span>
                                                 </td>
                                                 <td>
-                                                    <button type="button" class="btn btn-danger btn-sm" onclick="removeItem(this)">
-                                                        <i class="bx bx-trash"></i>
-                                                    </button>
+												<button type="button" class="btn btn-outline-danger btn-sm remove-item"><i class="bx bx-trash"></i></button>
                                                 </td>
+											<td></td>
                                             </tr>
+										@php($row++)
                                         @endforeach
                                     </tbody>
+									<tfoot>
+										<tr>
+											<td colspan="5" class="text-end"><strong>Subtotal:</strong></td>
+											<td><strong id="subtotal">0.00</strong></td>
+											<td></td>
+											<td></td>
+										</tr>
+										<tr id="vat-row" style="display: none;">
+											<td colspan="5" class="text-end"><strong>VAT (<span id="vat-rate-display">0</span>%):</strong></td>
+											<td><strong id="vat-amount">0.00</strong></td>
+											<td></td>
+											<td></td>
+										</tr>
+										<tr>
+											<td colspan="5" class="text-end"><strong>Additional Tax:</strong></td>
+											<td>
+												<input type="number" class="form-control" id="tax_amount" name="tax_amount" value="{{ number_format($proforma->tax_amount ?? 0, 2, '.', '') }}" step="0.01" min="0">
+											</td>
+											<td></td>
+											<td></td>
+										</tr>
+										<tr>
+											<td colspan="5" class="text-end"><strong>Discount:</strong></td>
+											<td>
+												<input type="number" class="form-control" id="discount_amount" name="discount_amount" value="{{ number_format($proforma->discount_amount, 2, '.', '') }}" step="0.01" min="0">
+											</td>
+											<td></td>
+											<td></td>
+										</tr>
+										<tr class="table-info">
+											<td colspan="5" class="text-end"><strong>Total Amount:</strong></td>
+											<td><strong id="total-amount">0.00</strong></td>
+											<td></td>
+											<td></td>
+										</tr>
+									</tfoot>
                                 </table>
+								<input type="hidden" name="subtotal" id="subtotal-input" value="0">
+								<input type="hidden" name="vat_amount" id="vat-amount-input" value="0">
+								<input type="hidden" name="total_amount" id="total-amount-input" value="0">
                             </div>
                         </div>
                     </div>
 
                     <!-- Notes and Terms -->
-                    <div class="card">
-                        <div class="card-body">
-                            <h6 class="text-primary mb-3">Additional Information</h6>
+					<div class="row mt-4">
+						<div class="col-md-6">
                             <div class="mb-3">
                                 <label for="notes" class="form-label">Notes</label>
-                                <textarea class="form-control" id="notes" name="notes" rows="3">{{ $proforma->notes }}</textarea>
+								<textarea class="form-control" id="notes" name="notes" rows="4">{{ $proforma->notes }}</textarea>
+							</div>
                             </div>
+						<div class="col-md-6">
                             <div class="mb-3">
                                 <label for="terms_conditions" class="form-label">Terms & Conditions</label>
-                                <textarea class="form-control" id="terms_conditions" name="terms_conditions" rows="3">{{ $proforma->terms_conditions }}</textarea>
+								<textarea class="form-control" id="terms_conditions" name="terms_conditions" rows="4">{{ $proforma->terms_conditions }}</textarea>
+							</div>
+						</div>
+					</div>
+
+					<!-- Action Buttons -->
+					<div class="d-flex gap-2 justify-content-end">
+						<a href="{{ route('sales.proformas.index') }}" class="btn btn-outline-secondary">
+							<i class="bx bx-x me-1"></i>Cancel
+						</a>
+						<button type="submit" class="btn btn-primary" id="submit-btn">
+							<i class="bx bx-check me-1"></i>Update Proforma
+						</button>
+					</div>
+				</form>
                             </div>
                         </div>
                     </div>
                 </div>
 
-                <div class="col-lg-4">
-                    <!-- Summary -->
-                    <div class="card">
-                        <div class="card-body">
-                            <h6 class="text-primary mb-3">Summary</h6>
+<!-- Item Selection Modal -->
+<div class="modal fade" id="itemModal" tabindex="-1" aria-hidden="true">
+	<div class="modal-dialog modal-lg">
+		<div class="modal-content">
+			<div class="modal-header">
+				<h5 class="modal-title">Add Item</h5>
+				<button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+			</div>
+			<div class="modal-body">
                             <div class="mb-3">
-                                <label for="vat_type" class="form-label">VAT Type</label>
-                                <select class="form-select" id="vat_type" name="vat_type">
-                                    <option value="no_vat" {{ $proforma->vat_type == 'no_vat' ? 'selected' : '' }}>No VAT</option>
-                                    <option value="inclusive" {{ $proforma->vat_type == 'inclusive' ? 'selected' : '' }}>VAT Inclusive</option>
-                                    <option value="exclusive" {{ $proforma->vat_type == 'exclusive' ? 'selected' : '' }}>VAT Exclusive</option>
+					<label for="modal_item_id" class="form-label">Select Item</label>
+					<select class="form-select select2-modal" id="modal_item_id">
+						<option value="">Choose an item...</option>
+						@foreach($inventoryItems as $item)
+							<option value="{{ $item->id }}" data-name="{{ $item->name }}" data-code="{{ $item->code }}" data-price="{{ $item->selling_price }}" data-stock="{{ $item->current_stock }}">
+								{{ $item->name }} ({{ $item->code }}) - Stock: {{ $item->current_stock }}
+							</option>
+						@endforeach
                                 </select>
                             </div>
+				<div class="row">
+					<div class="col-md-6">
+						<div class="mb-3">
+							<label for="modal_quantity" class="form-label">Quantity</label>
+							<input type="number" class="form-control" id="modal_quantity" value="1" step="0.01" min="0.01">
+						</div>
+					</div>
+					<div class="col-md-6">
+						<div class="mb-3">
+							<label for="modal_unit_price" class="form-label">Unit Price</label>
+							<input type="number" class="form-control" id="modal_unit_price" step="0.01" min="0" value="0">
+						</div>
+					</div>
+				</div>
+				<div class="row">
+					<div class="col-md-6">
                             <div class="mb-3">
-                                <label for="discount_type" class="form-label">Discount Type</label>
-                                <select class="form-select" id="discount_type" name="discount_type">
-                                    <option value="percentage" {{ $proforma->discount_type == 'percentage' ? 'selected' : '' }}>Percentage</option>
-                                    <option value="fixed" {{ $proforma->discount_type == 'fixed' ? 'selected' : '' }}>Fixed Amount</option>
+							<label for="modal_discount_type" class="form-label">Discount Type</label>
+							<select class="form-select" id="modal_discount_type">
+								<option value="fixed">Fixed Amount</option>
+								<option value="percent">Percentage (%)</option>
                                 </select>
                             </div>
+					</div>
+					<div class="col-md-6">
                             <div class="mb-3">
-                                <label for="subtotal" class="form-label">Subtotal</label>
-                                <input type="number" class="form-control" id="subtotal" name="subtotal" value="{{ $proforma->subtotal }}" readonly>
+							<label for="modal_discount_value" class="form-label">Discount Value</label>
+							<div class="input-group">
+								<input type="number" class="form-control" id="modal_discount_value" value="0" step="0.01" min="0">
+								<span class="input-group-text" id="discount-unit">Amount</span>
+							</div>
+						</div>
+					</div>
                             </div>
+				<div class="row">
+					<div class="col-md-6">
                             <div class="mb-3">
-                                <label for="vat_amount" class="form-label">VAT Amount</label>
-                                <input type="number" class="form-control" id="vat_amount" name="vat_amount" value="{{ $proforma->vat_amount }}" readonly>
+							<label for="modal_item_vat_type" class="form-label">Item VAT Type</label>
+							<select class="form-select" id="modal_item_vat_type">
+								<option value="no_vat">No VAT</option>
+								<option value="vat_inclusive">VAT Inclusive</option>
+								<option value="vat_exclusive">VAT Exclusive</option>
+							</select>
+						</div>
                             </div>
+					<div class="col-md-6">
                             <div class="mb-3">
-                                <label for="discount_amount" class="form-label">Discount Amount</label>
-                                <input type="number" class="form-control" id="discount_amount" name="discount_amount" value="{{ $proforma->discount_amount }}" readonly>
+							<label for="modal_item_vat_rate" class="form-label">Item VAT Rate (%)</label>
+							<input type="number" class="form-control" id="modal_item_vat_rate" value="18" step="0.01" min="0" max="100">
+							<small class="text-muted">Individual VAT rate for this item</small>
+						</div>
+					</div>
                             </div>
+				<div class="row">
+					<div class="col-md-6">
                             <div class="mb-3">
-                                <label for="total_amount" class="form-label">Total Amount</label>
-                                <input type="number" class="form-control fs-5 fw-bold" id="total_amount" name="total_amount" value="{{ $proforma->total_amount }}" readonly>
+							<label class="form-label">Item Total Preview</label>
+							<div class="form-control-plaintext border rounded p-2 bg-light">
+								<strong id="modal_item_total_preview">0.00</strong>
                             </div>
                         </div>
                     </div>
-
-                    <!-- Actions -->
-                    <div class="card">
-                        <div class="card-body">
-                            <h6 class="text-primary mb-3">Actions</h6>
-                            <div class="d-grid gap-2">
-                                <button type="submit" class="btn btn-primary">
-                                    <i class="bx bx-save me-1"></i> Update Proforma
-                                </button>
-                                <a href="{{ route('sales.proformas.show', $proforma->id) }}" class="btn btn-secondary">
-                                    <i class="bx bx-arrow-back me-1"></i> Cancel
-                                </a>
+					<div class="col-md-6">
+						<div class="mb-3">
+							<label class="form-label">Discount Amount</label>
+							<div class="form-control-plaintext border rounded p-2 bg-light">
+								<strong id="modal_discount_preview">0.00</strong>
                             </div>
                         </div>
                     </div>
                 </div>
+			<div class="modal-footer">
+				<button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+				<button type="button" class="btn btn-primary" id="add-item-to-table">Add Item</button>
+			</div>
             </div>
-        </form>
     </div>
 </div>
 @endsection
 
 @push('scripts')
 <script>
-let itemIndex = {{ count($proforma->items) }};
+$(document).ready(function() {
+	let itemCounter = {{ count($proforma->items) }};
 
-function addItem() {
-    const tbody = document.getElementById('itemsTableBody');
-    const newRow = document.createElement('tr');
-    newRow.className = 'item-row';
-    newRow.setAttribute('data-index', itemIndex);
-    
-    newRow.innerHTML = `
-        <td>
-            <select class="form-select item-select" name="items[${itemIndex}][inventory_item_id]" required>
-                <option value="">Select Item</option>
-                @foreach($inventoryItems as $inventoryItem)
-                    <option value="{{ $inventoryItem->id }}" 
-                        data-price="{{ $inventoryItem->unit_price }}"
-                        data-stock="{{ $inventoryItem->current_stock }}">
-                        {{ $inventoryItem->name }} ({{ $inventoryItem->code }})
-                    </option>
-                @endforeach
-            </select>
-            <input type="hidden" name="items[${itemIndex}][item_name]" value="">
-            <input type="hidden" name="items[${itemIndex}][item_code]" value="">
-        </td>
-        <td>
-            <input type="number" class="form-control quantity" name="items[${itemIndex}][quantity]" 
-                min="0.01" step="0.01" required>
-        </td>
-        <td>
-            <input type="number" class="form-control unit-price" name="items[${itemIndex}][unit_price]" 
-                min="0" step="0.01" required>
-        </td>
-        <td>
-            <input type="number" class="form-control vat-rate" name="items[${itemIndex}][vat_rate]" 
-                min="0" max="100" step="0.01">
-        </td>
-        <td>
-            <input type="number" class="form-control discount-rate" name="items[${itemIndex}][discount_rate]" 
-                min="0" max="100" step="0.01">
-        </td>
-        <td>
-            <input type="text" class="form-control line-total" name="items[${itemIndex}][line_total]" readonly>
-        </td>
-        <td>
-            <button type="button" class="btn btn-danger btn-sm" onclick="removeItem(this)">
-                <i class="bx bx-trash"></i>
-            </button>
-        </td>
-    `;
-    
-    tbody.appendChild(newRow);
-    itemIndex++;
-    
-    // Add event listeners to new row
-    addItemEventListeners(newRow);
-}
+	// Select2
+	$('.select2-single').select2({ placeholder: 'Select', allowClear: true, width: '100%', theme: 'bootstrap-5' });
+	$('.select2-modal').select2({ placeholder: 'Search for an item...', allowClear: true, width: '100%', theme: 'bootstrap-5', dropdownParent: $('#itemModal') });
 
-function removeItem(button) {
-    if (document.querySelectorAll('.item-row').length > 1) {
-        button.closest('tr').remove();
-        calculateTotals();
-    } else {
-        alert('At least one item is required.');
-    }
-}
+	// Open modal
+	$('#add-item').click(function() { $('#itemModal').modal('show'); resetItemModal(); });
 
-function addItemEventListeners(row) {
-    const itemSelect = row.querySelector('.item-select');
-    const quantityInput = row.querySelector('.quantity');
-    const unitPriceInput = row.querySelector('.unit-price');
-    const vatRateInput = row.querySelector('.vat-rate');
-    const discountRateInput = row.querySelector('.discount-rate');
-    
-    itemSelect.addEventListener('change', function() {
-        const selectedOption = this.options[this.selectedIndex];
-        if (selectedOption.value) {
-            const price = selectedOption.getAttribute('data-price');
-            const stock = selectedOption.getAttribute('data-stock');
-            const itemName = selectedOption.text.split(' (')[0];
-            const itemCode = selectedOption.text.match(/\(([^)]+)\)/)[1];
-            
-            unitPriceInput.value = price;
-            row.querySelector('input[name*="[item_name]"]').value = itemName;
-            row.querySelector('input[name*="[item_code]"]').value = itemCode;
-            
-            calculateLineTotal(row);
-        }
-    });
-    
-    [quantityInput, unitPriceInput, vatRateInput, discountRateInput].forEach(input => {
-        input.addEventListener('input', () => calculateLineTotal(row));
-    });
-}
+	// Modal interactions
+	$('#modal_item_id').change(function() {
+		const price = $(this).find(':selected').data('price');
+		$('#modal_unit_price').val(price || 0);
+		calculateModalItemTotal();
+	});
+	$('#modal_quantity, #modal_unit_price, #modal_discount_value, #modal_item_vat_rate').on('input', calculateModalItemTotal);
+	$('#modal_item_vat_type, #modal_discount_type').on('change', function() { updateDiscountInputLabel(); calculateModalItemTotal(); });
 
-function calculateLineTotal(row) {
-    const quantity = parseFloat(row.querySelector('.quantity').value) || 0;
-    const unitPrice = parseFloat(row.querySelector('.unit-price').value) || 0;
-    const vatRate = parseFloat(row.querySelector('.vat-rate').value) || 0;
-    const discountRate = parseFloat(row.querySelector('.discount-rate').value) || 0;
-    
-    const subtotal = quantity * unitPrice;
-    const discountAmount = subtotal * (discountRate / 100);
-    const afterDiscount = subtotal - discountAmount;
-    const vatAmount = afterDiscount * (vatRate / 100);
-    const lineTotal = afterDiscount + vatAmount;
-    
-    row.querySelector('.line-total').value = lineTotal.toFixed(2);
-    calculateTotals();
+	// Add item to table
+	$('#add-item-to-table').click(function() {
+		const itemId = $('#modal_item_id').val();
+		const itemName = $('#modal_item_id option:selected').data('name');
+		const itemCode = $('#modal_item_id option:selected').data('code');
+		const quantity = parseFloat($('#modal_quantity').val()) || 0;
+		const unitPrice = parseFloat($('#modal_unit_price').val()) || 0;
+		const discountType = $('#modal_discount_type').val();
+		const discountValue = parseFloat($('#modal_discount_value').val()) || 0;
+		const itemVatType = $('#modal_item_vat_type').val();
+		const itemVatRate = parseFloat($('#modal_item_vat_rate').val()) || 0;
+
+		if (!itemId || quantity <= 0) { Swal.fire('Error', 'Please select an item and enter a valid quantity', 'error'); return; }
+		if ($(`tr[data-item-id="${itemId}"]`).length > 0) { Swal.fire('Error', 'This item is already added. Please edit the existing entry.', 'error'); return; }
+
+		const baseAmount = quantity * unitPrice;
+		let discountAmount = 0; let discountPercentage = 0;
+		if (discountType === 'percent') { discountPercentage = discountValue; discountAmount = baseAmount * (discountValue / 100); }
+		else { discountAmount = discountValue; discountPercentage = baseAmount > 0 ? (discountValue / baseAmount) * 100 : 0; }
+		// Clamp discount to base amount to avoid negative line totals
+		discountAmount = Math.min(discountAmount, baseAmount);
+
+		let lineTotal = baseAmount - discountAmount; let itemVatAmount = 0;
+		if (itemVatType === 'vat_inclusive' && itemVatRate > 0) { const f = itemVatRate/100; itemVatAmount = lineTotal * f / (1 + f); }
+		else if (itemVatType === 'vat_exclusive' && itemVatRate > 0) { itemVatAmount = lineTotal * (itemVatRate/100); lineTotal += itemVatAmount; }
+
+		itemCounter++;
+		const row = `
+			<tr data-item-id="${itemId}" data-row-id="${itemCounter}">
+				<td>
+					<strong>${itemName}</strong><br>
+					<small class="text-muted">${itemCode}</small>
+					<input type="hidden" name="items[${itemCounter}][inventory_item_id]" value="${itemId}">
+					<input type="hidden" name="items[${itemCounter}][vat_type]" value="${itemVatType}">
+					<input type="hidden" name="items[${itemCounter}][vat_rate]" value="${itemVatRate}">
+					<input type="hidden" name="items[${itemCounter}][vat_amount]" value="${itemVatAmount}">
+					<input type="hidden" name="items[${itemCounter}][discount_type]" value="${discountType}">
+					<input type="hidden" name="items[${itemCounter}][discount_rate]" value="${discountPercentage}">
+					<input type="hidden" name="items[${itemCounter}][discount_amount]" value="${discountAmount}">
+					<input type="hidden" name="items[${itemCounter}][line_total]" value="${lineTotal}">
+				</td>
+				<td><input type="number" class="form-control item-quantity" name="items[${itemCounter}][quantity]" value="${quantity}" step="0.01" min="0.01" data-row="${itemCounter}"></td>
+				<td><input type="number" class="form-control item-price" name="items[${itemCounter}][unit_price]" value="${unitPrice}" step="0.01" min="0" data-row="${itemCounter}"></td>
+				<td><input type="number" class="form-control item-discount" name="items[${itemCounter}][discount_amount]" value="${discountAmount}" step="0.01" min="0" data-row="${itemCounter}"></td>
+				<td><small class="text-muted">${itemVatType==='no_vat' ? 'No VAT' : (itemVatRate+'% '+itemVatType.replace('_',' '))}</small></td>
+				<td><span class="item-total">${lineTotal.toFixed(2)}</span></td>
+				<td><button type="button" class="btn btn-outline-danger btn-sm remove-item"><i class="bx bx-trash"></i></button></td>
+				<td></td>
+			</tr>`;
+		$('#items-tbody').append(row);
+		$('#itemModal').modal('hide');
+		calculateTotals();
+	});
+
+	// Row events
+	$(document).on('click', '.remove-item', function() { $(this).closest('tr').remove(); calculateTotals(); });
+	$(document).on('input', '.item-quantity, .item-price, .item-discount, #tax_amount, #discount_amount', function() {
+		const row = $(this).data('row'); if (row) updateRowTotal(row); calculateTotals();
+	});
+
+	// Submit
+	$('#proforma-form').submit(function(e) {
+		e.preventDefault();
+		if ($('#items-tbody tr').length === 0) { Swal.fire('Error', 'Please add at least one item to the proforma', 'error'); return; }
+		const formData = new FormData(this);
+		const submitBtn = $('#submit-btn');
+		submitBtn.prop('disabled', true).html('<i class="spinner-border spinner-border-sm me-1"></i>Updating...');
+		$.ajax({
+			url: '{{ route("sales.proformas.update", \Vinkla\Hashids\Facades\Hashids::encode($proforma->id)) }}',
+			type: 'POST',
+			data: formData,
+			processData: false,
+			contentType: false,
+			success: function(response) {
+				if (response.success) {
+					Swal.fire({ title: 'Updated!', text: response.message, icon: 'success', confirmButtonText: 'OK' }).then(()=>{ window.location.href = response.redirect_url; });
+				} else {
+					Swal.fire('Error', response.message, 'error');
+				}
+			},
+			error: function(xhr) {
+				if (xhr.status === 422) { Swal.fire('Validation Error', 'Please check the form for errors', 'error'); }
+				else { Swal.fire('Error', 'Something went wrong. Please try again.', 'error'); }
+			},
+			complete: function() { submitBtn.prop('disabled', false).html('<i class="bx bx-check me-1"></i>Update Proforma'); }
+		});
+	});
+
+	function updateRowTotal(row) {
+		const qty = parseFloat($(`input[name="items[${row}][quantity]"]`).val()) || 0;
+		const price = parseFloat($(`input[name="items[${row}][unit_price]"]`).val()) || 0;
+		const discAmt = parseFloat($(`input[name="items[${row}][discount_amount]"]`).val()) || 0;
+		const vatType = $(`input[name="items[${row}][vat_type]"]`).val();
+		const vatRate = parseFloat($(`input[name="items[${row}][vat_rate]"]`).val()) || 0;
+		const base = qty * price;
+		// Clamp discount to base to avoid negative numbers
+		discAmt = Math.min(discAmt, base);
+		let lineTotal = base - discAmt; let vatAmt = 0;
+		if (vatType === 'vat_inclusive' && vatRate > 0) { const f = vatRate/100; vatAmt = lineTotal * f / (1+f); }
+		else if (vatType === 'vat_exclusive' && vatRate > 0) { vatAmt = lineTotal * (vatRate/100); lineTotal += vatAmt; }
+		const discRate = base > 0 ? (discAmt/base*100) : 0;
+		$(`input[name="items[${row}][discount_rate]"]`).val(discRate.toFixed(2));
+		$(`input[name="items[${row}][vat_amount]"]`).val(vatAmt.toFixed(2));
+		$(`input[name="items[${row}][line_total]"]`).val(lineTotal.toFixed(2));
+		$(`tr[data-row-id="${row}"] .item-total`).text(`${lineTotal.toFixed(2)}`);
 }
 
 function calculateTotals() {
-    let subtotal = 0;
-    let totalVat = 0;
-    let totalDiscount = 0;
-    
-    document.querySelectorAll('.item-row').forEach(row => {
-        const quantity = parseFloat(row.querySelector('.quantity').value) || 0;
-        const unitPrice = parseFloat(row.querySelector('.unit-price').value) || 0;
-        const vatRate = parseFloat(row.querySelector('.vat-rate').value) || 0;
-        const discountRate = parseFloat(row.querySelector('.discount-rate').value) || 0;
-        
-        const lineSubtotal = quantity * unitPrice;
-        const lineDiscount = lineSubtotal * (discountRate / 100);
-        const afterDiscount = lineSubtotal - lineDiscount;
-        const lineVat = afterDiscount * (vatRate / 100);
-        
-        subtotal += lineSubtotal;
-        totalVat += lineVat;
-        totalDiscount += lineDiscount;
-    });
-    
-    const totalAmount = subtotal - totalDiscount + totalVat;
-    
-    document.getElementById('subtotal').value = subtotal.toFixed(2);
-    document.getElementById('vat_amount').value = totalVat.toFixed(2);
-    document.getElementById('discount_amount').value = totalDiscount.toFixed(2);
-    document.getElementById('total_amount').value = totalAmount.toFixed(2);
-}
+		let subtotal = 0; let totalVatFromItems = 0;
+		$('.item-total').each(function() {
+			const rowId = $(this).closest('tr').data('row-id');
+			const itemVatType = $(`input[name="items[${rowId}][vat_type]"]`).val();
+			const itemVatRate = parseFloat($(`input[name="items[${rowId}][vat_rate]"]`).val()) || 0;
+			const lineTotal = parseFloat($(this).text()) || 0;
+			if (itemVatType === 'vat_inclusive' && itemVatRate > 0) {
+				const vatFactor = itemVatRate / 100; const vatAmount = lineTotal * vatFactor / (1 + vatFactor);
+				totalVatFromItems += vatAmount; subtotal += lineTotal - vatAmount;
+			} else if (itemVatType === 'vat_exclusive' && itemVatRate > 0) {
+				const netAmount = lineTotal / (1 + itemVatRate / 100); const vatAmount = lineTotal - netAmount;
+				totalVatFromItems += vatAmount; subtotal += netAmount;
+			} else { subtotal += lineTotal; }
+		});
+		const tax = parseFloat($('#tax_amount').val()) || 0;
+		const discount = parseFloat($('#discount_amount').val()) || 0;
+		// Prevent negative subtotal
+		subtotal = Math.max(0, subtotal);
+		const total = Math.max(0, subtotal + tax + totalVatFromItems - discount);
+		$('#subtotal').text(`${subtotal.toFixed(2)}`);
+		$('#subtotal-input').val(subtotal.toFixed(2));
+		$('#vat-amount').text(`${totalVatFromItems.toFixed(2)}`);
+		$('#vat-amount-input').val(totalVatFromItems.toFixed(2));
+		$('#vat-rate-display').text('Mixed');
+		$('#total-amount').text(`${total.toFixed(2)}`);
+		$('#total-amount-input').val(total.toFixed(2));
+	}
 
-// Initialize event listeners for existing rows
-document.addEventListener('DOMContentLoaded', function() {
-    document.querySelectorAll('.item-row').forEach(row => {
-        addItemEventListeners(row);
-    });
-    
-    // Form submission
-    document.getElementById('proformaForm').addEventListener('submit', function(e) {
-        e.preventDefault();
-        
-        // Validate form
-        if (!this.checkValidity()) {
-            this.reportValidity();
-            return;
-        }
-        
-        // Submit form via AJAX
-        const formData = new FormData(this);
-        
-        fetch(this.action, {
-            method: 'POST',
-            body: formData,
-            headers: {
-                'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').getAttribute('content')
-            }
-        })
-        .then(response => response.json())
-        .then(data => {
-            if (data.success) {
-                alert(data.message);
-                window.location.href = data.redirect_url;
-            } else {
-                alert('Error: ' + data.message);
-            }
-        })
-        .catch(error => {
-            console.error('Error:', error);
-            alert('An error occurred. Please try again.');
-        });
-    });
+	function resetItemModal() {
+		$('#modal_item_id').val('').trigger('change');
+		$('#modal_quantity').val(1);
+		$('#modal_unit_price').val(0);
+		$('#modal_discount_type').val('fixed');
+		$('#modal_discount_value').val(0);
+		$('#modal_item_vat_type').val('no_vat');
+		$('#modal_item_vat_rate').val(18);
+		$('#modal_item_total_preview').text('0.00');
+		$('#modal_discount_preview').text('0.00');
+		updateDiscountInputLabel();
+	}
+	function updateDiscountInputLabel() {
+		const discountType = $('#modal_discount_type').val();
+		$('#discount-unit').text(discountType === 'percent' ? '%' : 'Amount');
+		$('#modal_discount_value').attr('max', discountType === 'percent' ? 100 : null);
+	}
+	function calculateModalItemTotal() {
+		const quantity = parseFloat($('#modal_quantity').val()) || 0;
+		const unitPrice = parseFloat($('#modal_unit_price').val()) || 0;
+		const discountType = $('#modal_discount_type').val();
+		const discountValue = parseFloat($('#modal_discount_value').val()) || 0;
+		const vatType = $('#modal_item_vat_type').val();
+		const vatRate = parseFloat($('#modal_item_vat_rate').val()) || 0;
+		const baseAmount = quantity * unitPrice; let discountAmount = 0;
+		if (discountType === 'percent') discountAmount = baseAmount * (discountValue / 100); else discountAmount = discountValue;
+		let lineTotal = baseAmount - discountAmount; if (vatType === 'vat_exclusive' && vatRate > 0) lineTotal += lineTotal * (vatRate / 100);
+		$('#modal_item_total_preview').text(lineTotal.toFixed(2));
+		$('#modal_discount_preview').text(discountAmount.toFixed(2));
+	}
+
+	// initial totals
+	calculateTotals();
 });
 </script>
 @endpush

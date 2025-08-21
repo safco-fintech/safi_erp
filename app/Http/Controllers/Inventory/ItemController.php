@@ -336,28 +336,28 @@ class ItemController extends Controller
             'reorder_level'
         ];
 
-        // Sample beverage products data
+        // Sample beverage products data (Prices in TZS)
         $sampleData = [
-            ['Coca Cola 500ml', 'CC500', 'Coca Cola soft drink 500ml bottle', 'bottles', '0.80', '1.20', '50', '500', '100'],
-            ['Pepsi 500ml', 'PP500', 'Pepsi soft drink 500ml bottle', 'bottles', '0.75', '1.15', '50', '500', '100'],
-            ['Sprite 500ml', 'SP500', 'Sprite lemon-lime drink 500ml bottle', 'bottles', '0.75', '1.15', '40', '400', '80'],
-            ['Fanta Orange 500ml', 'FO500', 'Fanta orange flavored drink 500ml bottle', 'bottles', '0.75', '1.15', '40', '400', '80'],
-            ['Mountain Dew 500ml', 'MD500', 'Mountain Dew citrus drink 500ml bottle', 'bottles', '0.85', '1.25', '30', '300', '60'],
-            ['Red Bull Energy 250ml', 'RB250', 'Red Bull energy drink 250ml can', 'cans', '1.50', '2.50', '20', '200', '40'],
-            ['Monster Energy 500ml', 'ME500', 'Monster energy drink 500ml can', 'cans', '1.80', '2.80', '15', '150', '30'],
-            ['Aquafina Water 500ml', 'AQ500', 'Aquafina purified water 500ml bottle', 'bottles', '0.30', '0.60', '100', '1000', '200'],
-            ['Dasani Water 500ml', 'DS500', 'Dasani purified water 500ml bottle', 'bottles', '0.30', '0.60', '100', '1000', '200'],
-            ['7UP 500ml', 'SU500', '7UP lemon-lime drink 500ml bottle', 'bottles', '0.75', '1.15', '40', '400', '80'],
-            ['Dr Pepper 500ml', 'DP500', 'Dr Pepper soft drink 500ml bottle', 'bottles', '0.80', '1.20', '30', '300', '60'],
-            ['Gatorade Sports Drink 500ml', 'GT500', 'Gatorade sports drink 500ml bottle', 'bottles', '1.00', '1.80', '25', '250', '50'],
-            ['Powerade Sports Drink 500ml', 'PW500', 'Powerade sports drink 500ml bottle', 'bottles', '0.95', '1.75', '25', '250', '50'],
-            ['Juice Orange 1L', 'JO1L', 'Fresh orange juice 1 liter carton', 'cartons', '2.00', '3.50', '20', '200', '40'],
-            ['Juice Apple 1L', 'JA1L', 'Fresh apple juice 1 liter carton', 'cartons', '2.20', '3.70', '20', '200', '40'],
-            ['Iced Tea Lemon 500ml', 'IT500', 'Lemon flavored iced tea 500ml bottle', 'bottles', '0.90', '1.50', '35', '350', '70'],
-            ['Coffee Frappuccino 500ml', 'CF500', 'Coffee frappuccino drink 500ml bottle', 'bottles', '1.20', '2.00', '20', '200', '40'],
-            ['Green Tea 500ml', 'GT500B', 'Unsweetened green tea 500ml bottle', 'bottles', '1.00', '1.60', '25', '250', '50'],
-            ['Coconut Water 500ml', 'CW500', 'Natural coconut water 500ml bottle', 'bottles', '1.50', '2.50', '15', '150', '30'],
-            ['Energy Shot 60ml', 'ES60', 'High caffeine energy shot 60ml bottle', 'bottles', '0.80', '1.50', '50', '500', '100']
+            ['Coca Cola 500ml', 'CC500', 'Coca Cola soft drink 500ml bottle', 'bottles', '800', '1200', '50', '500', '100'],
+            ['Pepsi 500ml', 'PP500', 'Pepsi soft drink 500ml bottle', 'bottles', '750', '1150', '50', '500', '100'],
+            ['Sprite 500ml', 'SP500', 'Sprite lemon-lime drink 500ml bottle', 'bottles', '750', '1150', '40', '400', '80'],
+            ['Fanta Orange 500ml', 'FO500', 'Fanta orange flavored drink 500ml bottle', 'bottles', '750', '1150', '40', '400', '80'],
+            ['Mountain Dew 500ml', 'MD500', 'Mountain Dew citrus drink 500ml bottle', 'bottles', '850', '1250', '30', '300', '60'],
+            ['Red Bull Energy 250ml', 'RB250', 'Red Bull energy drink 250ml can', 'cans', '1500', '2500', '20', '200', '40'],
+            ['Monster Energy 500ml', 'ME500', 'Monster energy drink 500ml can', 'cans', '1800', '2800', '15', '150', '30'],
+            ['Aquafina Water 500ml', 'AQ500', 'Aquafina purified water 500ml bottle', 'bottles', '300', '600', '100', '1000', '200'],
+            ['Dasani Water 500ml', 'DS500', 'Dasani purified water 500ml bottle', 'bottles', '300', '600', '100', '1000', '200'],
+            ['7UP 500ml', 'SU500', '7UP lemon-lime drink 500ml bottle', 'bottles', '750', '1150', '40', '400', '80'],
+            ['Dr Pepper 500ml', 'DP500', 'Dr Pepper soft drink 500ml bottle', 'bottles', '800', '1200', '30', '300', '60'],
+            ['Gatorade Sports Drink 500ml', 'GT500', 'Gatorade sports drink 500ml bottle', 'bottles', '1000', '1800', '25', '250', '50'],
+            ['Powerade Sports Drink 500ml', 'PW500', 'Powerade sports drink 500ml bottle', 'bottles', '950', '1750', '25', '250', '50'],
+            ['Juice Orange 1L', 'JO1L', 'Fresh orange juice 1 liter carton', 'cartons', '2000', '3500', '20', '200', '40'],
+            ['Juice Apple 1L', 'JA1L', 'Fresh apple juice 1 liter carton', 'cartons', '2200', '3700', '20', '200', '40'],
+            ['Iced Tea Lemon 500ml', 'IT500', 'Lemon flavored iced tea 500ml bottle', 'bottles', '900', '1500', '35', '350', '70'],
+            ['Coffee Frappuccino 500ml', 'CF500', 'Coffee frappuccino drink 500ml bottle', 'bottles', '1200', '2000', '20', '200', '40'],
+            ['Green Tea 500ml', 'GT500B', 'Unsweetened green tea 500ml bottle', 'bottles', '1000', '1600', '25', '250', '50'],
+            ['Coconut Water 500ml', 'CW500', 'Natural coconut water 500ml bottle', 'bottles', '1500', '2500', '15', '150', '30'],
+            ['Energy Shot 60ml', 'ES60', 'High caffeine energy shot 60ml bottle', 'bottles', '800', '1500', '50', '500', '100']
         ];
 
         $callback = function() use ($columns, $sampleData) {

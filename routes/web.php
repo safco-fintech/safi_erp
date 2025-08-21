@@ -27,20 +27,15 @@ use App\Http\Controllers\Accounting\SupplierController;
 use App\Http\Controllers\ActivityLogsController;
 use App\Http\Controllers\ChartAccountController;
 use App\Http\Controllers\BankAccountController;
-use App\Http\Controllers\CashCollateralTypeController;
-use App\Http\Controllers\CashCollateralController;
+use App\Http\Controllers\CashDepositAccountController;
+use App\Http\Controllers\CashDepositController;
 use App\Http\Controllers\JournalController;
-use App\Http\Controllers\LoanProductController;
-use App\Http\Controllers\GroupController;
-use App\Http\Controllers\GroupMemberController;
+
 use App\Http\Controllers\FiletypeController;
 use App\Http\Controllers\Inventory\ItemController;
 use App\Http\Controllers\Inventory\CategoryController;
 use App\Http\Controllers\Inventory\MovementController;
 use App\Http\Controllers\InventoryController;
-use App\Http\Controllers\LoanController;
-use App\Http\Controllers\LoanReportController;
-use App\Http\Controllers\LoanRepaymentController;
 use App\Http\Controllers\PurchaseController;
 
 Route::get('/', [AuthController::class, 'showLoginForm'])->name('login');
@@ -77,7 +72,6 @@ Route::get('/dashboard', [App\Http\Controllers\DashboardController::class, 'inde
 
 // Reports Route
 Route::get('/reports', [App\Http\Controllers\ReportsController::class, 'index'])->middleware('auth')->name('reports.index');
-Route::get('/reports/loans', [App\Http\Controllers\ReportsController::class, 'loans'])->middleware('auth')->name('reports.loans');
 Route::get('/reports/customers', [App\Http\Controllers\ReportsController::class, 'customers'])->middleware('auth')->name('reports.customers');
 Route::get('/reports/transactions', [App\Http\Controllers\ReportsController::class, 'transactions'])->middleware('auth')->name('reports.transactions');
 Route::get('/reports/sales', [App\Http\Controllers\ReportsController::class, 'sales'])->middleware('auth')->name('reports.sales');
@@ -213,7 +207,7 @@ Route::prefix('settings')->name('settings.')->middleware(['auth', 'company.scope
 
 //Route::resource('companies', CompanyController::class)->middleware('auth');
 
-Route::resource('cash_collateral_types', CashCollateralTypeController::class)->middleware('auth');
+Route::resource('cash_deposit_accounts', CashDepositAccountController::class)->middleware('auth');
 
 ////////////////////////////////////////////// END /////////////////////////////////////////////////////////////////
 
@@ -415,18 +409,7 @@ Route::delete('/budgets/{budget}', [BudgetController::class, 'destroy'])->name('
 
 
 
-    //////LOANS REPORT ROUTE////////
-    Route::get('/loan-disbursement', [LoanReportController::class, 'loanDisbursementReport'])->name('loans.reports.disbursed');
-    Route::get('/loan-disbursement/export', [LoanReportController::class, 'exportLoanDisbursement'])->name('loans.reports.disbursement-export');
-    ////////REPAYMENT ROUTE///////
-    Route::get('/loan-repayments', [LoanReportController::class, 'getRepaymentReport'])->name('loans.reports.repayment');
-    Route::get('/loan-repayment', [LoanReportController::class, 'getRepaymentReport'])->name('loans.reports.loan-repayment');
-    Route::get('/loan-repayment/export', [LoanReportController::class, 'exportLoanRepayment'])->name('loans.reports.repayment-export');
-    // Loan Aging Report
-    Route::get('/loan-aging', [LoanReportController::class, 'loanAgingReport'])->name('loans.reports.loan_aging');
 
-    // Loan Outstanding Report
-    Route::get('/loan-outstanding', [LoanReportController::class, 'loanOutstandingReport'])->name('loans.reports.loan_outstanding');
 
 });
 
@@ -499,138 +482,41 @@ Route::middleware(['auth'])->group(function () {
 
 ////////////////////////////////////////////// END CUSTOMER MANAGEMENT ///////////////////////////////////////////
 
-////////////////////////////////////////////// LOAN PRODUCT MANAGEMENT ///////////////////////////////////////////
-
-Route::middleware(['auth'])->group(function () {
-    Route::get('loan-products', [LoanProductController::class, 'index'])->name('loan-products.index');
-    Route::get('loan-products/create', [LoanProductController::class, 'create'])->name('loan-products.create');
-    Route::post('loan-products', [LoanProductController::class, 'store'])->name('loan-products.store');
-    Route::get('loan-products/{encodedId}', [LoanProductController::class, 'show'])->name('loan-products.show');
-    Route::get('loan-products/{encodedId}/edit', [LoanProductController::class, 'edit'])->name('loan-products.edit');
-    Route::put('loan-products/{encodedId}', [LoanProductController::class, 'update'])->name('loan-products.update');
-    Route::delete('loan-products/{encodedId}', [LoanProductController::class, 'destroy'])->name('loan-products.destroy');
-    Route::patch('loan-products/{encodedId}/toggle-status', [LoanProductController::class, 'toggleStatus'])->name('loan-products.toggle-status');
-});
-
-////////////////////////////////////////////// END LOAN PRODUCT MANAGEMENT ///////////////////////////////////////////
-
-////////////////////////////////////////////// GROUP MANAGEMENT ///////////////////////////////////////////
-
-Route::middleware(['auth'])->group(function () {
-    Route::get('groups', [GroupController::class, 'index'])->name('groups.index');
-    Route::get('groups/create', [GroupController::class, 'create'])->name('groups.create');
-    Route::post('groups', [GroupController::class, 'store'])->name('groups.store');
-    Route::get('groups/{encodedId}', [GroupController::class, 'show'])->name('groups.show');
-    Route::get('groups/{encodedId}/edit', [GroupController::class, 'edit'])->name('groups.edit');
-    Route::put('groups/{encodedId}', [GroupController::class, 'update'])->name('groups.update');// Badilisha 'GroupController' na jina la controller yako halisi.
-    Route::post('repayments/{encodedId}', [GroupController::class, 'groupStore'])->name('groups.groupStore');
-    Route::delete('groups/{encodedId}', [GroupController::class, 'destroy'])->name('groups.destroy');
-    Route::get('groups/{encodedId}/payment', [GroupController::class, 'payment'])->name('groups.payment');
-});
-////////////////////////////////////////////// GROUP MEMBER MANAGEMENT ///////////////////////////////////////////
-
-Route::middleware(['auth'])->group(function () {
-    Route::get('groups/{encodedId}/members/create', [GroupMemberController::class, 'create'])->name('group-members.create');
-    Route::post('groups/{encodedId}/members', [GroupMemberController::class, 'store'])->name('group-members.store');
-    Route::delete('groups/{encodedId}/members/{member}', [GroupMemberController::class, 'destroy'])->name('group-members.destroy');
-});
-
-////////////////////////////////////////////// END GROUP MANAGEMENT ///////////////////////////////////////////
-
-////////////////////////////////////////////// LOAN MANAGEMENT ///////////////////////////////////////////
-
-Route::middleware(['auth'])->group(function () {
-    Route::get('loans', [LoanController::class, 'index'])->name('loans.index');
-    Route::get('loans/list', [LoanController::class, 'listLoans'])->name('loans.list');
-    Route::get('loans/status/{status}', [LoanController::class, 'loansByStatus'])->name('loans.by-status');
-
-    // New Loan Application Routes (must come BEFORE general loan routes)
-    Route::get('loans/application', [LoanController::class, 'applicationIndex'])->name('loans.application.index');
-    Route::get('loans/application/create', [LoanController::class, 'applicationCreate'])->name('loans.application.create');
-    Route::post('loans/application', [LoanController::class, 'applicationStore'])->name('loans.application.store');
-    Route::get('loans/application/{encodedId}', [LoanController::class, 'applicationShow'])->name('loans.application.show');
-    Route::get('loans/application/{encodedId}/edit', [LoanController::class, 'applicationEdit'])->name('loans.application.edit');
-    Route::put('loans/application/{encodedId}', [LoanController::class, 'applicationUpdate'])->name('loans.application.update');
-    Route::patch('loans/application/{encodedId}/approve', [LoanController::class, 'applicationApprove'])->name('loans.application.approve');
-    Route::patch('loans/application/{encodedId}/reject', [LoanController::class, 'applicationReject'])->name('loans.application.reject');
-    Route::delete('loans/application/{encodedId}', [LoanController::class, 'applicationDelete'])->name('loans.application.delete');
-
-    // General loan routes (must come AFTER specific routes)
-    Route::get('loans/create', [LoanController::class, 'create'])->name('loans.create');
-    Route::post('loans', [LoanController::class, 'store'])->name('loans.store');
-    Route::get('loans/{loan}', [LoanController::class, 'show'])->name('loans.show');
-    Route::get('loans/{loan}/edit', [LoanController::class, 'edit'])->name('loans.edit');
-    Route::put('loans/{loan}', [LoanController::class, 'update'])->name('loans.update');
-    Route::delete('loans/{loan}', [LoanController::class, 'destroy'])->name('loans.destroy');
-    Route::get('loans/applist', [LoanController::class, 'appList'])->name('loans.applist');
-    Route::get('loans/appcreate', [LoanController::class, 'appCreate'])->name('loans.appcreate');
-    Route::post('loans/appstore', [LoanController::class, 'appStore'])->name('loans.appstore');
-    Route::get('loans/{loan}/appedit', [LoanController::class, 'appEdit'])->name('loans.appedit');
-    Route::put('loans/{loan}/appupdate', [LoanController::class, 'appUpdate'])->name('loans.appupdate');
-    Route::delete('loans/{loan}/appdestroy', [LoanController::class, 'appDestroy'])->name('loans.appdestroy');
-    Route::get('loans/{loan}/appshow', [LoanController::class, 'appShow'])->name('loans.appshow');
-    Route::post('/loan-files', [LoanController::class, 'loanDocument'])->name('loan-documents.store');
-    Route::post('/loans/{loan}/guarantors', [LoanController::class, 'addGuarantor'])->name('loans.addGuarantor');
-    Route::delete('/loans/{loan}/guarantors/{guarantor}', [LoanController::class, 'removeGuarantor'])->name('loans.removeGuarantor');
-
-    // Loan Repayment Routes
-    Route::post('/repayments', [LoanRepaymentController::class, 'store'])->name('repayments.store');
-    Route::get('/repayments/history/{loanId}', [LoanRepaymentController::class, 'getRepaymentHistory'])->name('repayments.history');
-    Route::get('/repayments/schedule/{scheduleId}', [LoanRepaymentController::class, 'getScheduleDetails'])->name('repayments.schedule-details');
-    Route::post('/repayments/remove-penalty/{scheduleId}', [LoanRepaymentController::class, 'removePenalty'])->name('repayments.remove-penalty');
-    Route::post('/repayments/calculate-schedule/{loanId}', [LoanRepaymentController::class, 'calculateSchedule'])->name('repayments.calculate-schedule');
-    Route::post('/repayments/bulk', [LoanRepaymentController::class, 'bulkRepayment'])->name('repayments.bulk');
-
-    // Repayment CRUD Routes
-    Route::get('/repayments/{id}/edit', [LoanRepaymentController::class, 'edit'])->name('repayments.edit');
-    Route::put('/repayments/{id}', [LoanRepaymentController::class, 'update'])->name('repayments.update');
-    Route::delete('/repayments/{id}', [LoanRepaymentController::class, 'destroy'])->name('repayments.destroy');
-    Route::get('/repayments/{id}/print', [LoanRepaymentController::class, 'printReceipt'])->name('repayments.print');
 
 
-});
-
-////////////////////////////////////////////// END LOAN MANAGEMENT ///////////////////////////////////////////
-
-// Loan Approval Routes
-Route::middleware(['auth'])->group(function () {
-    Route::post('/loans/{encodedId}/check', [LoanController::class, 'checkLoan'])->name('loans.check');
-    Route::post('/loans/{encodedId}/approve', [LoanController::class, 'approveLoan'])->name('loans.approve');
-    Route::post('/loans/{encodedId}/authorize', [LoanController::class, 'authorizeLoan'])->name('loans.authorize');
-    Route::post('/loans/{encodedId}/disburse', [LoanController::class, 'disburseLoan'])->name('loans.disburse');
-    Route::post('/loans/{encodedId}/reject', [LoanController::class, 'rejectLoan'])->name('loans.reject');
-    Route::post('/loans/{encodedId}/default', [LoanController::class, 'defaultLoan'])->name('loans.default');
-});
-
-////////////////////////////////////////////// CASHCOLLATERALS MANAGEMENT ///////////////////////////////////////////
-
-Route::middleware(['auth'])->prefix('cash_collaterals')->group(function () {
-    Route::get('/', [CashCollateralController::class, 'index'])->name('cash_collaterals.index');
-    Route::get('/create', [CashCollateralController::class, 'create'])->name('cash_collaterals.create');
-    Route::post('/', [CashCollateralController::class, 'store'])->name('cash_collaterals.store');
-    Route::get('/{cashcollateral}', [CashCollateralController::class, 'show'])->name('cash_collaterals.show');
-    Route::get('/{cashcollateral}/edit', [CashCollateralController::class, 'edit'])->name('cash_collaterals.edit');
-    Route::delete('/{cashcollateral}/delete', [CashCollateralController::class, 'destroy'])->name('cash_collaterals.destroy');
-    Route::put('/{cashcollateral}', [CashCollateralController::class, 'update'])->name('cash_collaterals.update');
 
 
-    // Direct Receipt and Payment Routes for Cash Collateral
-    Route::get('/receipts/{receipt}/edit', [CashCollateralController::class, 'editReceipt'])->name('receipts.edit');
-    Route::put('/receipts/{receipt}', [CashCollateralController::class, 'updateReceipt'])->name('receipts.update');
-    Route::delete('/receipts/{receipt}', [CashCollateralController::class, 'deleteReceipt'])->name('receipts.destroy');
 
-    Route::get('/payments/{payment}/edit', [CashCollateralController::class, 'editPayment'])->name('payments.edit');
-    Route::put('/payments/{payment}', [CashCollateralController::class, 'updatePayment'])->name('payments.update');
-    Route::delete('/payments/{payment}', [CashCollateralController::class, 'deletePayment'])->name('payments.destroy');
+
+////////////////////////////////////////////// CASH DEPOSITS MANAGEMENT ///////////////////////////////////////////
+
+Route::middleware(['auth'])->prefix('cash_deposits')->group(function () {
+    Route::get('/', [CashDepositController::class, 'index'])->name('cash_deposits.index');
+    Route::get('/create', [CashDepositController::class, 'create'])->name('cash_deposits.create');
+    Route::post('/', [CashDepositController::class, 'store'])->name('cash_deposits.store');
+    Route::get('/{cashdeposit}', [CashDepositController::class, 'show'])->name('cash_deposits.show');
+    Route::get('/{cashdeposit}/edit', [CashDepositController::class, 'edit'])->name('cash_deposits.edit');
+    Route::delete('/{cashdeposit}/delete', [CashDepositController::class, 'destroy'])->name('cash_deposits.destroy');
+    Route::put('/{cashdeposit}', [CashDepositController::class, 'update'])->name('cash_deposits.update');
+
+
+    // Direct Receipt and Payment Routes for Cash Deposit
+    Route::get('/receipts/{receipt}/edit', [CashDepositController::class, 'editReceipt'])->name('receipts.edit');
+    Route::put('/receipts/{receipt}', [CashDepositController::class, 'updateReceipt'])->name('receipts.update');
+    Route::delete('/receipts/{receipt}', [CashDepositController::class, 'deleteReceipt'])->name('receipts.destroy');
+
+    Route::get('/payments/{payment}/edit', [CashDepositController::class, 'editPayment'])->name('payments.edit');
+    Route::put('/payments/{payment}', [CashDepositController::class, 'updatePayment'])->name('payments.update');
+    Route::delete('/payments/{payment}', [CashDepositController::class, 'deletePayment'])->name('payments.destroy');
 
     // Deposit and Withdrawal routes
-    Route::get('/{cashcollateral}/deposit', [CashCollateralController::class, 'deposit'])->name('cash_collaterals.deposit');
-    Route::post('/deposit-store', [CashCollateralController::class, 'depositStore'])->name('cash_collaterals.depositStore');
-    Route::get('/{cashcollateral}/withdraw', [CashCollateralController::class, 'withdraw'])->name('cash_collaterals.withdraw');
-    Route::post('/withdraw-store', [CashCollateralController::class, 'withdrawStore'])->name('cash_collaterals.withdrawStore');
+    Route::get('/{cashdeposit}/deposit', [CashDepositController::class, 'deposit'])->name('cash_deposits.deposit');
+    Route::post('/deposit-store', [CashDepositController::class, 'depositStore'])->name('cash_deposits.depositStore');
+    Route::get('/{cashdeposit}/withdraw', [CashDepositController::class, 'withdraw'])->name('cash_deposits.withdraw');
+    Route::post('/withdraw-store', [CashDepositController::class, 'withdrawStore'])->name('cash_deposits.withdrawStore');
 });
 
-////////////////////////////////////////////// END CASHCOLLATERALS  MANAGEMENT ///////////////////////////////////////////
+////////////////////////////////////////////// END CASH DEPOSITS MANAGEMENT ///////////////////////////////////////////
 
 Route::get('/get-districts/{regionId}', [LocationController::class, 'getDistricts']);
 
@@ -664,6 +550,8 @@ Route::prefix('sales')->name('sales.')->middleware(['auth', 'company.scope'])->g
                 Route::resource('proformas', App\Http\Controllers\Sales\SalesProformaController::class);
                 Route::get('proformas/item-details/{id}', [App\Http\Controllers\Sales\SalesProformaController::class, 'getItemDetails'])->name('proformas.item-details');
                 Route::patch('proformas/{id}/status', [App\Http\Controllers\Sales\SalesProformaController::class, 'updateStatus'])->name('proformas.update-status');
+                Route::post('proformas/{id}/convert', [App\Http\Controllers\Sales\SalesProformaController::class, 'convertToDocument'])->name('proformas.convert');
+                Route::get('proformas/{id}/export-pdf', [App\Http\Controllers\Sales\SalesProformaController::class, 'exportPdf'])->name('proformas.export-pdf');
                 
                 // Sales Order Routes
 Route::resource('orders', App\Http\Controllers\Sales\SalesOrderController::class);
