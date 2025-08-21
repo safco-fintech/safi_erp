@@ -11,21 +11,23 @@ return new class extends Migration
      */
     public function up(): void
     {
-        Schema::create('inventory_categories', function (Blueprint $table) {
-            $table->id();
-            $table->foreignId('branch_id')->constrained('branches')->onDelete('cascade');
-            $table->string('name');
-            $table->string('code')->unique();
-            $table->text('description')->nullable();
-            $table->boolean('is_active')->default(true);
-            
-            $table->softDeletes();
-            $table->timestamps();
-            
-            // Indexes
-            $table->index(['branch_id', 'is_active']);
-            $table->index('code');
-        });
+        if (!Schema::hasTable('inventory_categories')) {
+            Schema::create('inventory_categories', function (Blueprint $table) {
+                $table->id();
+                $table->foreignId('branch_id')->constrained('branches')->onDelete('cascade');
+                $table->string('name');
+                $table->string('code')->unique();
+                $table->text('description')->nullable();
+                $table->boolean('is_active')->default(true);
+                
+                $table->softDeletes();
+                $table->timestamps();
+                
+                // Indexes
+                $table->index(['branch_id', 'is_active']);
+                $table->index('code');
+            });
+        }
     }
 
     /**

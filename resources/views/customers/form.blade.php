@@ -312,7 +312,7 @@ $isEdit = isset($customer);
         <hr class="my-4">
 
         <div class="d-flex justify-content-between">
-            @can('view borrower')
+            @can('view customer')
             <a href="{{ route('customers.index') }}" class="btn btn-secondary">
                 <i class="bx bx-arrow-back me-1"></i> Back to Customers
             </a>

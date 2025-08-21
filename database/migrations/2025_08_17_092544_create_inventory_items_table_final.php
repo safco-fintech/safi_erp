@@ -11,7 +11,8 @@ return new class extends Migration
      */
     public function up(): void
     {
-        Schema::create('inventory_items', function (Blueprint $table) {
+        if (!Schema::hasTable('inventory_items')) {
+            Schema::create('inventory_items', function (Blueprint $table) {
             $table->id();
             $table->foreignId('branch_id')->nullable()->constrained('branches')->onDelete('cascade');
             $table->foreignId('category_id')->nullable()->constrained('inventory_categories')->onDelete('cascade');
@@ -47,7 +48,8 @@ return new class extends Migration
             $table->index(['location_id', 'is_active']);
             $table->index('code');
             $table->index(['current_stock', 'minimum_stock']);
-        });
+            });
+        }
     }
 
     /**

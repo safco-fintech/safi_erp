@@ -41,6 +41,7 @@ use App\Http\Controllers\InventoryController;
 use App\Http\Controllers\LoanController;
 use App\Http\Controllers\LoanReportController;
 use App\Http\Controllers\LoanRepaymentController;
+use App\Http\Controllers\PurchaseController;
 
 Route::get('/', [AuthController::class, 'showLoginForm'])->name('login');
 Route::post('/login', [AuthController::class, 'login']);
@@ -79,6 +80,7 @@ Route::get('/reports', [App\Http\Controllers\ReportsController::class, 'index'])
 Route::get('/reports/loans', [App\Http\Controllers\ReportsController::class, 'loans'])->middleware('auth')->name('reports.loans');
 Route::get('/reports/customers', [App\Http\Controllers\ReportsController::class, 'customers'])->middleware('auth')->name('reports.customers');
 Route::get('/reports/transactions', [App\Http\Controllers\ReportsController::class, 'transactions'])->middleware('auth')->name('reports.transactions');
+Route::get('/reports/sales', [App\Http\Controllers\ReportsController::class, 'sales'])->middleware('auth')->name('reports.sales');
 
 ////////////////////////////////////////ROLES & PERMISSIONSMANAGEMENT /////////////////////////////////////////////
 Route::middleware(['auth'])->group(function () {
@@ -467,6 +469,14 @@ Route::prefix('inventory')->name('inventory.')->middleware(['auth', 'company.sco
 
 ////////////////////////////////////////////// END INVENTORY MANAGEMENT ///////////////////////////////////////////
 
+////////////////////////////////////////////// PURCHASE MANAGEMENT ///////////////////////////////////////////
+
+Route::prefix('purchases')->name('purchases.')->middleware(['auth', 'company.scope'])->group(function () {
+    Route::get('/', [PurchaseController::class, 'index'])->name('index');
+});
+
+////////////////////////////////////////////// END PURCHASE MANAGEMENT ///////////////////////////////////////////
+
 ////////////////////////////////////////////// CUSTOMER MANAGEMENT ///////////////////////////////////////////
 
 Route::middleware(['auth'])->group(function () {
@@ -650,9 +660,25 @@ Route::prefix('sales')->name('sales.')->middleware(['auth', 'company.scope'])->g
         ]);
     })->name('test-auth');
     
-    // Sales Proforma Routes
-    Route::resource('proformas', App\Http\Controllers\Sales\SalesProformaController::class);
-    Route::get('proformas/item-details/{id}', [App\Http\Controllers\Sales\SalesProformaController::class, 'getItemDetails'])->name('proformas.item-details');
+                    // Sales Proforma Routes
+                Route::resource('proformas', App\Http\Controllers\Sales\SalesProformaController::class);
+                Route::get('proformas/item-details/{id}', [App\Http\Controllers\Sales\SalesProformaController::class, 'getItemDetails'])->name('proformas.item-details');
+                Route::patch('proformas/{id}/status', [App\Http\Controllers\Sales\SalesProformaController::class, 'updateStatus'])->name('proformas.update-status');
+                
+                // Sales Order Routes
+Route::resource('orders', App\Http\Controllers\Sales\SalesOrderController::class);
+Route::get('orders/item-details/{id}', [App\Http\Controllers\Sales\SalesOrderController::class, 'getItemDetails'])->name('orders.item-details');
+Route::patch('orders/{id}/status', [App\Http\Controllers\Sales\SalesOrderController::class, 'updateStatus'])->name('orders.update-status');
+Route::get('orders/convert-from-proforma/{proformaId}', [App\Http\Controllers\Sales\SalesOrderController::class, 'convertFromProforma'])->name('orders.convert-from-proforma');
+
+// Delivery Routes
+Route::resource('deliveries', App\Http\Controllers\Sales\DeliveryController::class);
+Route::patch('deliveries/{id}/start-picking', [App\Http\Controllers\Sales\DeliveryController::class, 'startPicking'])->name('deliveries.start-picking');
+Route::patch('deliveries/{id}/complete-picking', [App\Http\Controllers\Sales\DeliveryController::class, 'completePicking'])->name('deliveries.complete-picking');
+Route::patch('deliveries/{id}/start-delivery', [App\Http\Controllers\Sales\DeliveryController::class, 'startDelivery'])->name('deliveries.start-delivery');
+Route::patch('deliveries/{id}/complete-delivery', [App\Http\Controllers\Sales\DeliveryController::class, 'completeDelivery'])->name('deliveries.complete-delivery');
+Route::get('deliveries/{id}/generate-note', [App\Http\Controllers\Sales\DeliveryController::class, 'generateDeliveryNote'])->name('deliveries.generate-note');
+Route::get('deliveries/convert-from-order/{orderId}', [App\Http\Controllers\Sales\DeliveryController::class, 'convertFromOrder'])->name('deliveries.convert-from-order');
 });
 
 ////////////////////////////////////////////// END SALES MANAGEMENT ///////////////////////////////////////////

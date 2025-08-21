@@ -1,0 +1,232 @@
+@extends('layouts.main')
+
+@section('title', 'Sales Orders')
+
+@section('content')
+<div class="page-wrapper">
+    <div class="page-content">
+        <x-breadcrumbs-with-icons :links="[
+            ['label' => 'Dashboard', 'url' => route('dashboard'), 'icon' => 'bx bx-home'],
+            ['label' => 'Sales', 'url' => route('sales.index'), 'icon' => 'bx bx-shopping-bag'],
+            ['label' => 'Sales Orders', 'url' => '#', 'icon' => 'bx bx-cart']
+        ]" />
+        
+        <h6 class="mb-0 text-uppercase">SALES ORDERS</h6>
+        <hr />
+        
+        <!-- Dashboard Stats -->
+        <div class="row row-cols-1 row-cols-lg-4">
+            <div class="col mb-4">
+                <div class="card radius-10">
+                    <div class="card-body d-flex align-items-center">
+                        <div class="flex-grow-1">
+                            <p class="text-muted mb-1">Total Orders</p>
+                            <h4 class="mb-0" id="total-orders">{{ $stats['total'] }}</h4>
+                        </div>
+                        <div class="widgets-icons bg-gradient-cosmic text-white"><i class='bx bx-cart'></i></div>
+                    </div>
+                </div>
+            </div>
+            <div class="col mb-4">
+                <div class="card radius-10">
+                    <div class="card-body d-flex align-items-center">
+                        <div class="flex-grow-1">
+                            <p class="text-muted mb-1">Draft</p>
+                            <h4 class="mb-0" id="draft-count">{{ $stats['draft'] }}</h4>
+                        </div>
+                        <div class="widgets-icons bg-gradient-burning text-white"><i class='bx bx-edit'></i></div>
+                    </div>
+                </div>
+            </div>
+            <div class="col mb-4">
+                <div class="card radius-10">
+                    <div class="card-body d-flex align-items-center">
+                        <div class="flex-grow-1">
+                            <p class="text-muted mb-1">Pending Approval</p>
+                            <h4 class="mb-0" id="pending-approval-count">{{ $stats['pending_approval'] }}</h4>
+                        </div>
+                        <div class="widgets-icons bg-gradient-orange text-white"><i class='bx bx-time'></i></div>
+                    </div>
+                </div>
+            </div>
+            <div class="col mb-4">
+                <div class="card radius-10">
+                    <div class="card-body d-flex align-items-center">
+                        <div class="flex-grow-1">
+                            <p class="text-muted mb-1">Approved</p>
+                            <h4 class="mb-0" id="approved-count">{{ $stats['approved'] }}</h4>
+                        </div>
+                        <div class="widgets-icons bg-gradient-blooker text-white"><i class='bx bx-check-circle'></i></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Orders Table -->
+        <div class="row">
+            <div class="col-12">
+                <div class="card radius-10">
+                    <div class="card-body">
+                        <div class="d-flex justify-content-between align-items-center mb-4">
+                            <h6 class="card-title mb-0">Sales Orders List</h6>
+                            <div>
+                                @can('create sales order')
+                                <a href="{{ route('sales.orders.create') }}" class="btn btn-primary">
+                                    <i class="bx bx-plus"></i> Create Order
+                                </a>
+                                @endcan
+                            </div>
+                        </div>
+
+                        <div class="table-responsive">
+                            <table class="table table-bordered table-striped nowrap" id="orders-table">
+                                <thead>
+                                    <tr>
+                                        <th>Order #</th>
+                                        <th>Customer</th>
+                                        <th>Order Date</th>
+                                        <th>Delivery Date</th>
+                                        <th>Status</th>
+                                        <th>Credit Check</th>
+                                        <th>Inventory</th>
+                                        <th class="text-end">Total Amount</th>
+                                        <th>Actions</th>
+                                    </tr>
+                                </thead>
+                                <tbody></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+@endsection
+
+@push('scripts')
+<script>
+$(document).ready(function() {
+    const table = $('#orders-table').DataTable({
+        processing: true,
+        serverSide: true,
+        ajax: {
+            url: '{{ route("sales.orders.index") }}',
+            type: 'GET'
+        },
+        columns: [
+            { 
+                data: 'order_number',
+                render: function(data, type, row) {
+                    return '<a href="' + '{{ route("sales.orders.show", ":id") }}'.replace(':id', row.id) + '" class="text-primary fw-bold">' + data + '</a>';
+                }
+            },
+            { data: 'customer_name' },
+            { data: 'formatted_date' },
+            { data: 'formatted_delivery_date' },
+            { data: 'status_badge' },
+            { data: 'credit_status' },
+            { data: 'inventory_status' },
+            { 
+                data: 'formatted_total',
+                className: 'text-end'
+            },
+            { 
+                data: 'actions',
+                orderable: false,
+                searchable: false
+            }
+        ],
+        order: [[2, 'desc']], // Sort by date descending
+        pageLength: 10,
+        responsive: true,
+        language: {
+            processing: '<div class="spinner-border text-primary" role="status"><span class="visually-hidden">Loading...</span></div>',
+            search: "Search Orders:",
+            lengthMenu: "Show _MENU_ orders per page",
+            info: "Showing _START_ to _END_ of _TOTAL_ orders",
+            infoEmpty: "Showing 0 to 0 of 0 orders",
+            infoFiltered: "(filtered from _MAX_ total orders)",
+            emptyTable: `
+                <div class="text-center text-muted py-4">
+                    <i class="bx bx-cart fs-1 d-block mb-2"></i>
+                    <h6>No Sales Orders Found</h6>
+                    <p class="mb-0">Get started by creating your first sales order</p>
+                    <a href="{{ route('sales.orders.create') }}" class="btn btn-primary btn-sm mt-2">
+                        <i class="bx bx-plus me-1"></i> Create Order
+                    </a>
+                </div>
+            `
+        }
+    });
+
+    // Search functionality
+    $('#search-input').on('keyup', function() {
+        table.search(this.value).draw();
+    });
+
+    // Refresh table when needed
+    function refreshTable() {
+        table.ajax.reload(null, false);
+    }
+
+    // Global function to be called from other scripts
+    window.refreshOrdersTable = refreshTable;
+    
+    function deleteOrder(id, name) {
+        if (!confirm(`Are you sure you want to delete order "${name}"? This action cannot be undone.`)) {
+            return;
+        }
+
+        $.ajax({
+            url: '{{ url("sales/orders") }}/' + id,
+            type: 'DELETE',
+            data: {
+                _token: '{{ csrf_token() }}'
+            },
+            success: function(response) {
+                if (response.success) {
+                    alert('Order deleted successfully');
+                    table.ajax.reload(); // Reload DataTable
+                } else {
+                    alert('Error: ' + response.message);
+                }
+            },
+            error: function(xhr) {
+                alert('Error deleting order. Please try again.');
+            }
+        });
+    }
+
+    function approveOrder(id) {
+        if (!confirm('Are you sure you want to approve this order?')) {
+            return;
+        }
+
+        $.ajax({
+            url: '{{ url("sales/orders") }}/' + id + '/status',
+            type: 'PATCH',
+            data: {
+                _token: '{{ csrf_token() }}',
+                status: 'approved'
+            },
+            success: function(response) {
+                if (response.success) {
+                    alert('Order approved successfully');
+                    table.ajax.reload();
+                } else {
+                    alert('Error: ' + response.message);
+                }
+            },
+            error: function(xhr) {
+                alert('Error approving order. Please try again.');
+            }
+        });
+    }
+
+    // Make functions globally available
+    window.deleteOrder = deleteOrder;
+    window.approveOrder = approveOrder;
+});
+</script>
+@endpush 

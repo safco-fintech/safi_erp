@@ -83,7 +83,7 @@
                     </div>
 
                     <div class="row mt-4">
-                        @can('view borrower profile')
+                        @can('view customer profile')
                         <div class="col-md-6">
                             <a href="{{ route('customers.show', Hashids::encode($customer->id))}}" class="btn btn-secondary">
                                 <i class="bx bx-arrow-back me-1"></i> Back

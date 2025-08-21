@@ -116,6 +116,7 @@ class MenuSeeder extends Seeder
                 'icon' => 'bx bx-file',
                 'visibleRoutes' => [
                     ['name' => 'Accounting Reports', 'route' => 'reports.index'],
+                    ['name' => 'Sales Reports', 'route' => 'reports.sales'],
                     ['name' => 'Loans Reports', 'route' => 'reports.loans'],
                     ['name' => 'Customer Reports', 'route' => 'reports.customers'],
                     ['name' => 'Transaction Reports', 'route' => 'reports.transactions'],

@@ -83,6 +83,15 @@ class PermissionGroupsSeeder extends Seeder
                 'icon' => 'bx bx-message-square-dots',
                 'sort_order' => 8,
                 'is_active' => true
+            ],
+            [
+                'name' => 'sales',
+                'display_name' => 'Sales',
+                'description' => 'Sales management permissions',
+                'color' => '#fd7e14',
+                'icon' => 'bx bx-shopping-bag',
+                'sort_order' => 9,
+                'is_active' => true
             ]
         ];
 
@@ -182,12 +191,19 @@ class PermissionGroupsSeeder extends Seeder
             
             'reports' => [
                 'view reports', 'generate reports', 'export reports', 'view financial reports', 
-                'view customer reports', 'view loan reports', 'view collection reports', 'view accounting reports'
+                'view customer reports', 'view loan reports', 'view collection reports', 'view accounting reports', 'view sales reports'
             ],
             
             'chat' => [
                 'view chat', 'send messages', 'view chat history', 'manage chat settings'
-            ]
+            ],
+            
+            'sales' => [
+    'view sales', 'create sales', 'edit sales', 'delete sales', 'view sales reports',
+    'view sales proformas', 'create sales proforma', 'edit sales proforma', 'delete sales proforma', 'approve sales proforma',
+    'view sales orders', 'create sales order', 'edit sales order', 'delete sales order', 'approve sales order',
+    'view deliveries', 'create delivery', 'edit delivery', 'delete delivery', 'manage delivery workflow'
+]
         ];
 
         // Update permissions with their groups

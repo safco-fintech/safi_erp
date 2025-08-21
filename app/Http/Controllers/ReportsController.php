@@ -34,4 +34,11 @@ class ReportsController extends Controller
         
         return view('reports.transactions', compact('user'));
     }
+
+    public function sales()
+    {
+        $user = Auth::user();
+        
+        return view('reports.sales', compact('user'));
+    }
 } 

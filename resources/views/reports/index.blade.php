@@ -16,9 +16,32 @@
                 <div class="col-12">
                     <div class="card">
                         <div class="card-body">
-                            <h4 class="card-title mb-4">Accounting Reports</h4>
+                                                    <h4 class="card-title mb-4">Reports Dashboard</h4>
 
-                            @if(session('success'))
+                        <!-- Report Categories -->
+                        <div class="row mb-4">
+                            <div class="col-12">
+                                <div class="d-flex flex-wrap gap-2">
+                                    <a href="{{ route('reports.index') }}" class="btn btn-primary">
+                                        <i class="bx bx-calculator me-1"></i> Accounting Reports
+                                    </a>
+                                    <a href="{{ route('reports.sales') }}" class="btn btn-outline-primary">
+                                        <i class="bx bx-shopping-bag me-1"></i> Sales Reports
+                                    </a>
+                                    <a href="{{ route('reports.loans') }}" class="btn btn-outline-primary">
+                                        <i class="bx bx-money me-1"></i> Loan Reports
+                                    </a>
+                                    <a href="{{ route('reports.customers') }}" class="btn btn-outline-primary">
+                                        <i class="bx bx-group me-1"></i> Customer Reports
+                                    </a>
+                                    <a href="{{ route('reports.transactions') }}" class="btn btn-outline-primary">
+                                        <i class="bx bx-transfer me-1"></i> Transaction Reports
+                                    </a>
+                                </div>
+                            </div>
+                        </div>
+
+                        @if(session('success'))
                                 <div class="alert alert-success alert-dismissible fade show" role="alert">
                                     <i class="bx bx-check-circle me-2"></i>
                                     {{ session('success') }}

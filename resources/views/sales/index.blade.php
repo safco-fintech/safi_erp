@@ -1,136 +1,432 @@
 @extends('layouts.main')
 
-@section('title', 'Sales Dashboard')
+@section('title', 'Sales Management')
 
 @section('content')
 <div class="page-wrapper">
     <div class="page-content">
         <x-breadcrumbs-with-icons :links="[
             ['label' => 'Dashboard', 'url' => route('dashboard'), 'icon' => 'bx bx-home'],
-            ['label' => 'Sales', 'url' => '#', 'icon' => 'bx bx-shopping-bag']
+            ['label' => 'Sales Management', 'url' => '#', 'icon' => 'bx bx-shopping-bag']
         ]" />
-        <h6 class="mb-0 text-uppercase">SALES DASHBOARD</h6>
+        <h6 class="mb-0 text-uppercase">SALES MANAGEMENT</h6>
         <hr />
 
-        <!-- Sales Overview Cards -->
-        <div class="row row-cols-1 row-cols-lg-4">
-            <div class="col mb-4">
-                <div class="card radius-10">
-                    <div class="card-body d-flex align-items-center">
-                        <div class="flex-grow-1">
-                            <p class="text-muted mb-1">Total Proformas</p>
-                            <h4 class="mb-0">{{ \App\Models\Sales\SalesProforma::forBranch(auth()->user()->branch_id)->count() }}</h4>
+        <!-- Sales Statistics -->
+        <div class="row">
+            <div class="col-12 col-lg-8">
+                <div class="card border-top border-0 border-4 border-primary">
+                    <div class="card-body p-5">
+                        <div class="card-title d-flex align-items-center">
+                            <div><i class="bx bx-shopping-bag me-1 font-22 text-primary"></i></div>
+                            <h5 class="mb-0 text-primary">Sales Statistics</h5>
                         </div>
-                        <div class="widgets-icons bg-gradient-cosmic text-white"><i class='bx bx-file-blank'></i></div>
+                        <hr>
+                        <div class="row">
+                            <div class="col-md-3">
+                                <div class="card radius-10 bg-primary">
+                                    <div class="card-body">
+                                        <div class="d-flex align-items-center">
+                                            <div class="">
+                                                <p class="mb-1 text-white">Total Proformas</p>
+                                                <h4 class="text-white">{{ \App\Models\Sales\SalesProforma::forBranch(auth()->user()->branch_id)->count() }}</h4>
+                                            </div>
+                                            <div class="ms-auto fs-1 text-white"><i class="bx bx-file-blank"></i></div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-md-3">
+                                <div class="card radius-10 bg-success">
+                                    <div class="card-body">
+                                        <div class="d-flex align-items-center">
+                                            <div class="">
+                                                <p class="mb-1 text-white">Accepted</p>
+                                                <h4 class="text-white">{{ \App\Models\Sales\SalesProforma::forBranch(auth()->user()->branch_id)->where('status', 'accepted')->count() }}</h4>
+                                            </div>
+                                            <div class="ms-auto fs-1 text-white"><i class="bx bx-check-circle"></i></div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-md-3">
+                                <div class="card radius-10 bg-warning">
+                                    <div class="card-body">
+                                        <div class="d-flex align-items-center">
+                                            <div class="">
+                                                <p class="mb-1 text-white">Draft</p>
+                                                <h4 class="text-white">{{ \App\Models\Sales\SalesProforma::forBranch(auth()->user()->branch_id)->where('status', 'draft')->count() }}</h4>
+                                            </div>
+                                            <div class="ms-auto fs-1 text-white"><i class="bx bx-edit"></i></div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-md-3">
+                                <div class="card radius-10 bg-info">
+                                    <div class="card-body">
+                                        <div class="d-flex align-items-center">
+                                            <div class="">
+                                                <p class="mb-1 text-white">This Month</p>
+                                                <h4 class="text-white">{{ \App\Models\Sales\SalesProforma::forBranch(auth()->user()->branch_id)->whereMonth('proforma_date', now()->month)->count() }}</h4>
+                                            </div>
+                                            <div class="ms-auto fs-1 text-white"><i class="bx bx-calendar"></i></div>
+                                        </div>
                     </div>
                 </div>
             </div>
-            <div class="col mb-4">
-                <div class="card radius-10">
-                    <div class="card-body d-flex align-items-center">
-                        <div class="flex-grow-1">
-                            <p class="text-muted mb-1">Draft Proformas</p>
-                            <h4 class="mb-0">{{ \App\Models\Sales\SalesProforma::forBranch(auth()->user()->branch_id)->where('status', 'draft')->count() }}</h4>
                         </div>
-                        <div class="widgets-icons bg-gradient-burning text-white"><i class='bx bx-edit'></i></div>
                     </div>
                 </div>
             </div>
-            <div class="col mb-4">
-                <div class="card radius-10">
-                    <div class="card-body d-flex align-items-center">
-                        <div class="flex-grow-1">
-                            <p class="text-muted mb-1">Total Sales Value</p>
-                            <h4 class="mb-0">{{ number_format(\App\Models\Sales\SalesProforma::forBranch(auth()->user()->branch_id)->where('status', 'accepted')->sum('total_amount'), 2) }}</h4>
+            <div class="col-12 col-lg-4">
+                <div class="card border-top border-0 border-4 border-primary">
+                    <div class="card-body p-5">
+                        <div class="card-title d-flex align-items-center">
+                            <div><i class="bx bx-plus me-1 font-22 text-primary"></i></div>
+                            <h5 class="mb-0 text-primary">Quick Actions</h5>
                         </div>
-                        <div class="widgets-icons bg-gradient-blooker text-white"><i class='bx bx-money'></i></div>
-                    </div>
-                </div>
-            </div>
-            <div class="col mb-4">
-                <div class="card radius-10">
-                    <div class="card-body d-flex align-items-center">
-                        <div class="flex-grow-1">
-                            <p class="text-muted mb-1">This Month</p>
-                            <h4 class="mb-0">{{ \App\Models\Sales\SalesProforma::forBranch(auth()->user()->branch_id)->whereMonth('proforma_date', now()->month)->count() }}</h4>
+                        <hr>
+                        <div class="d-grid gap-2">
+                            <a href="{{ route('sales.proformas.create') }}" class="btn btn-primary">
+                                <i class="bx bx-plus me-1"></i> Create New Proforma
+                            </a>
+                            <a href="{{ route('sales.proformas.index') }}" class="btn btn-outline-primary">
+                                <i class="bx bx-list-ul me-1"></i> View All Proformas
+                            </a>
+                            <a href="{{ route('customers.index') }}" class="btn btn-outline-secondary">
+                                <i class="bx bx-group me-1"></i> Manage Customers
+                            </a>
                         </div>
-                        <div class="widgets-icons bg-gradient-orange text-white"><i class='bx bx-calendar'></i></div>
                     </div>
                 </div>
             </div>
         </div>
 
-        <!-- Quick Actions -->
+        <!-- Sales Flow Modules -->
         <div class="row">
-            <div class="col-lg-8">
+            <div class="col-12">
                 <div class="card">
-                    <div class="card-header">
-                        <h5 class="mb-0">Recent Proformas</h5>
-                    </div>
                     <div class="card-body">
+                        <div class="card-title d-flex align-items-center">
+                            <div><i class="bx bx-grid me-1 font-22 text-primary"></i></div>
+                            <h5 class="mb-0 text-primary">Sales Flow Management</h5>
+                        </div>
+                        <hr>
+                        <div class="row">
+                            <!-- 1. Customer Master Data -->
+                            <div class="col-md-6 col-lg-4 mb-4">
+                                <div class="card border-primary position-relative">
+                                    <div class="card-body text-center">
+                                        <!-- Count Badge -->
+                                        <span class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-primary">
+                                            {{ \App\Models\Customer::forBranch(auth()->user()->branch_id)->count() }}
+                                            <span class="visually-hidden">customers count</span>
+                                        </span>
+                                        <div class="mb-3">
+                                            <i class="bx bx-group fs-1 text-primary"></i>
+                                        </div>
+                                        <h5 class="card-title">Customer Master Data</h5>
+                                        <p class="card-text">Register and manage customer details, contacts, and credit terms.</p>
+                                        <a href="{{ route('customers.index') }}" class="btn btn-primary">
+                                            <i class="bx bx-list-ul me-1"></i> Manage Customers
+                                        </a>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- 2. Sales Quote (Proforma) -->
+                            <div class="col-md-6 col-lg-4 mb-4">
+                                <div class="card border-success position-relative">
+                                    <div class="card-body text-center">
+                                        <!-- Count Badge -->
+                                        <span class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-success">
+                                            {{ \App\Models\Sales\SalesProforma::forBranch(auth()->user()->branch_id)->count() }}
+                                            <span class="visually-hidden">proformas count</span>
+                                        </span>
+                                        <div class="mb-3">
+                                            <i class="bx bx-file-blank fs-1 text-success"></i>
+                                        </div>
+                                        <h5 class="card-title">Sales Quote (Proforma)</h5>
+                                        <p class="card-text">Issue quotations with prices, terms, and validity for customer review.</p>
+                                        <a href="{{ route('sales.proformas.index') }}" class="btn btn-success">
+                                            <i class="bx bx-list-ul me-1"></i> Manage Proformas
+                                        </a>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- 3. Sales Order -->
+                            <div class="col-md-6 col-lg-4 mb-4">
+                                <div class="card border-warning position-relative">
+                                    <div class="card-body text-center">
+                                        <!-- Count Badge -->
+                                        <span class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-warning text-dark">
+                                            {{ \App\Models\Sales\SalesOrder::forBranch(auth()->user()->branch_id)->count() }}
+                                            <span class="visually-hidden">orders count</span>
+                                        </span>
+                                        <div class="mb-3">
+                                            <i class="bx bx-shopping-bag fs-1 text-warning"></i>
+                                        </div>
+                                        <h5 class="card-title">Sales Order</h5>
+                                        <p class="card-text">Convert accepted quotes into binding orders with inventory and credit checks.</p>
+                                        <a href="{{ route('sales.orders.index') }}" class="btn btn-warning">
+                                            <i class="bx bx-shopping-bag me-1"></i> Manage Orders
+                                        </a>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- 4. Delivery / Shipment -->
+                            <div class="col-md-6 col-lg-4 mb-4">
+                                <div class="card border-info position-relative">
+                                    <div class="card-body text-center">
+                                        <!-- Count Badge -->
+                                        <span class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-info">
+                                            {{ \App\Models\Sales\Delivery::forBranch(auth()->user()->branch_id)->count() }}
+                                            <span class="visually-hidden">deliveries count</span>
+                                        </span>
+                                        <div class="mb-3">
+                                            <i class="bx bx-package fs-1 text-info"></i>
+                                        </div>
+                                        <h5 class="card-title">Delivery / Shipment</h5>
+                                        <p class="card-text">Track pick, pack, and delivery with stock updates and delivery notes.</p>
+                                        <a href="{{ route('sales.deliveries.index') }}" class="btn btn-info">
+                                            <i class="bx bx-package me-1"></i> Manage Deliveries
+                                        </a>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- 5. Sales Invoice -->
+                            <div class="col-md-6 col-lg-4 mb-4">
+                                <div class="card border-danger position-relative">
+                                    <div class="card-body text-center">
+                                        <!-- Count Badge -->
+                                        <span class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger">
+                                            <i class="bx bx-time"></i>
+                                            <span class="visually-hidden">coming soon</span>
+                                        </span>
+                                        <div class="mb-3">
+                                            <i class="bx bx-receipt fs-1 text-danger"></i>
+                                        </div>
+                                        <h5 class="card-title">Sales Invoice</h5>
+                                        <p class="card-text">Create invoices with taxes, post to AR, and recognize revenue.</p>
+                                        <a href="#" class="btn btn-danger disabled">
+                                            <i class="bx bx-time me-1"></i> Coming Soon
+                                        </a>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- 6. Credit Note -->
+                            <div class="col-md-6 col-lg-4 mb-4">
+                                <div class="card border-secondary position-relative">
+                                    <div class="card-body text-center">
+                                        <!-- Count Badge -->
+                                        <span class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-secondary">
+                                            <i class="bx bx-time"></i>
+                                            <span class="visually-hidden">coming soon</span>
+                                        </span>
+                                        <div class="mb-3">
+                                            <i class="bx bx-undo fs-1 text-secondary"></i>
+                                        </div>
+                                        <h5 class="card-title">Credit Note</h5>
+                                        <p class="card-text">Issue credit notes for returns, discounts, and corrections.</p>
+                                        <a href="#" class="btn btn-secondary disabled">
+                                            <i class="bx bx-time me-1"></i> Coming Soon
+                                        </a>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- 7. Customer Payment / Receipt -->
+                            <div class="col-md-6 col-lg-4 mb-4">
+                                <div class="card border-dark position-relative">
+                                    <div class="card-body text-center">
+                                        <!-- Count Badge -->
+                                        <span class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-dark">
+                                            {{ \App\Models\Receipt::forBranch(auth()->user()->branch_id)->count() }}
+                                            <span class="visually-hidden">receipts count</span>
+                                        </span>
+                                        <div class="mb-3">
+                                            <i class="bx bx-money fs-1 text-dark"></i>
+                                        </div>
+                                        <h5 class="card-title">Customer Payment</h5>
+                                        <p class="card-text">Record customer payments and apply to outstanding invoices.</p>
+                                        <a href="{{ route('accounting.receipt-vouchers.index') }}" class="btn btn-dark">
+                                            <i class="bx bx-list-ul me-1"></i> Manage Receipts
+                                        </a>
+                                    </div>
+                                </div>
+                            </div>
+
+
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Recent Proformas -->
+        @php
+            $recentProformas = \App\Models\Sales\SalesProforma::with('customer')
+                ->forBranch(auth()->user()->branch_id)
+                ->orderBy('created_at', 'desc')
+                ->limit(10)
+                ->get();
+        @endphp
+
+        @if($recentProformas->count() > 0)
+                <div class="card">
+            <div class="card-body">
+                <div class="card-title d-flex align-items-center justify-content-between">
+                    <div>
+                        <i class="bx bx-time-five me-1 font-22 text-primary"></i>
+                        <h5 class="mb-0 text-primary">Recent Proformas</h5>
+                    </div>
+                    <a href="{{ route('sales.proformas.index') }}" class="btn btn-primary btn-sm">
+                        <i class="bx bx-list-ul me-1"></i> View All Proformas
+                    </a>
+                </div>
+                <hr>
                         <div class="table-responsive">
-                            <table class="table table-sm">
+                    <table id="recent-proformas-table" class="table table-striped table-bordered" style="width:100%">
                                 <thead>
                                     <tr>
+                                <th>#</th>
                                         <th>Proforma #</th>
                                         <th>Customer</th>
                                         <th>Date</th>
-                                        <th>Amount</th>
+                                <th>Total Amount</th>
                                         <th>Status</th>
+                                <th>Actions</th>
                                     </tr>
                                 </thead>
                                 <tbody>
-                                    @php
-                                        $recentProformas = \App\Models\Sales\SalesProforma::with('customer')
-                                            ->forBranch(auth()->user()->branch_id)
-                                            ->orderBy('created_at', 'desc')
-                                            ->limit(5)
-                                            ->get();
-                                    @endphp
-                                    @forelse($recentProformas as $proforma)
-                                        <tr>
-                                            <td>{{ $proforma->proforma_number }}</td>
+                            @foreach($recentProformas as $index => $proforma)
+                                <tr>
+                                    <td>{{ $index + 1 }}</td>
+                                    <td>
+                                        <a href="{{ route('sales.proformas.show', $proforma) }}" class="text-primary fw-bold">
+                                            {{ $proforma->proforma_number }}
+                                        </a>
+                                    </td>
                                             <td>{{ $proforma->customer->name ?? 'N/A' }}</td>
                                             <td>{{ $proforma->proforma_date->format('M d, Y') }}</td>
-                                            <td>{{ number_format($proforma->total_amount, 2) }}</td>
+                                    <td class="text-end">TZS {{ number_format($proforma->total_amount, 2) }}</td>
                                             <td>
                                                 <span class="badge bg-{{ $proforma->status_badge_class }}">
                                                     {{ ucfirst($proforma->status) }}
                                                 </span>
                                             </td>
+                                    <td>
+                                        <div class="d-flex gap-2">
+                                            <a href="{{ route('sales.proformas.show', $proforma) }}" 
+                                               class="btn btn-sm btn-outline-primary" 
+                                               title="View">
+                                                <i class="bx bx-show"></i>
+                                            </a>
+                                            <a href="{{ route('sales.proformas.edit', $proforma) }}" 
+                                               class="btn btn-sm btn-outline-warning" 
+                                               title="Edit">
+                                                <i class="bx bx-edit"></i>
+                                            </a>
+                                        </div>
+                                            </td>
                                         </tr>
-                                    @empty
-                                        <tr>
-                                            <td colspan="5" class="text-center text-muted">No proformas found</td>
-                                        </tr>
-                                    @endforelse
+                            @endforeach
                                 </tbody>
                             </table>
                         </div>
                     </div>
                 </div>
-            </div>
-            <div class="col-lg-4">
+        @else
                 <div class="card">
-                    <div class="card-header">
-                        <h5 class="mb-0">Quick Actions</h5>
-                    </div>
-                    <div class="card-body">
-                        <div class="d-grid gap-3">
+            <div class="card-body text-center py-5">
+                <div class="text-muted">
+                    <i class="bx bx-file-blank fs-1"></i>
+                    <h5 class="mt-3">No Proformas Found</h5>
+                    <p class="mb-4">Get started by creating your first sales proforma</p>
                             <a href="{{ route('sales.proformas.create') }}" class="btn btn-primary">
-                                <i class="bx bx-plus me-2"></i>Create New Proforma
-                            </a>
-                            <a href="{{ route('sales.proformas.index') }}" class="btn btn-outline-primary">
-                                <i class="bx bx-list-ul me-2"></i>View All Proformas
-                            </a>
-                            <a href="{{ route('customers.index') }}" class="btn btn-outline-secondary">
-                                <i class="bx bx-group me-2"></i>Manage Customers
-                            </a>
-                        </div>
-                    </div>
+                        <i class="bx bx-plus me-1"></i> Create Your First Proforma
+                    </a>
                 </div>
             </div>
         </div>
+        @endif
     </div>
 </div>
 @endsection
+
+@push('styles')
+<style>
+    .card {
+        transition: transform 0.2s ease-in-out, box-shadow 0.2s ease-in-out;
+    }
+
+    .card:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
+    }
+
+    .badge {
+        font-size: 0.75rem;
+        padding: 0.5em 0.75em;
+    }
+
+    .fs-1 {
+        font-size: 3rem !important;
+    }
+
+    /* Notification badge positioning */
+    .position-relative .badge {
+        z-index: 10;
+        font-size: 0.7rem;
+        min-width: 1.5rem;
+        height: 1.5rem;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        border: 2px solid white;
+        box-shadow: 0 2px 5px rgba(0, 0, 0, 0.2);
+    }
+
+    .border-primary { border-color: #0d6efd !important; }
+    .border-success { border-color: #198754 !important; }
+    .border-warning { border-color: #ffc107 !important; }
+    .border-info { border-color: #0dcaf0 !important; }
+    .border-danger { border-color: #dc3545 !important; }
+    .border-secondary { border-color: #6c757d !important; }
+    .border-dark { border-color: #212529 !important; }
+    .border-purple { border-color: #6f42c1 !important; }
+    .text-purple { color: #6f42c1 !important; }
+    .bg-purple { background-color: #6f42c1 !important; }
+</style>
+@endpush
+
+@push('scripts')
+<script>
+    $(document).ready(function() {
+        // Initialize DataTable for recent proformas
+        if ($('#recent-proformas-table').length) {
+            $('#recent-proformas-table').DataTable({
+                responsive: true,
+                order: [[3, 'desc']], // Sort by date descending
+                pageLength: 5,
+                searching: false,
+                lengthChange: false,
+                info: false,
+                language: {
+                    paginate: {
+                        first: "First",
+                        last: "Last",
+                        next: "Next",
+                        previous: "Previous"
+                    }
+                }
+            });
+        }
+    });
+</script>
+@endpush
