@@ -12,7 +12,7 @@ class MovementPolicy
      */
     public function viewAny(User $user): bool
     {
-        return $user->hasPermissionTo('view inventory movements');
+        return $user->hasPermissionTo('view inventory movements') || $user->hasPermissionTo('view inventory adjustments');
     }
 
     /**
@@ -20,8 +20,8 @@ class MovementPolicy
      */
     public function view(User $user, Movement $movement): bool
     {
-        return $user->hasPermissionTo('view inventory movements') && 
-               $user->company_id === $movement->item->company_id;
+        return ($user->hasPermissionTo('view inventory movements') || $user->hasPermissionTo('view inventory adjustments')) && 
+               $user->branch_id === $movement->item->branch_id;
     }
 
     /**
@@ -29,7 +29,7 @@ class MovementPolicy
      */
     public function create(User $user): bool
     {
-        return $user->hasPermissionTo('manage inventory movements');
+        return $user->hasPermissionTo('manage inventory movements') || $user->hasPermissionTo('create inventory adjustments');
     }
 
     /**
@@ -37,8 +37,8 @@ class MovementPolicy
      */
     public function update(User $user, Movement $movement): bool
     {
-        return $user->hasPermissionTo('manage inventory movements') && 
-               $user->company_id === $movement->item->company_id;
+        return ($user->hasPermissionTo('manage inventory movements') || $user->hasPermissionTo('edit inventory adjustments')) && 
+               $user->branch_id === $movement->item->branch_id;
     }
 
     /**
@@ -46,8 +46,8 @@ class MovementPolicy
      */
     public function delete(User $user, Movement $movement): bool
     {
-        return $user->hasPermissionTo('manage inventory movements') && 
-               $user->company_id === $movement->item->company_id;
+        return ($user->hasPermissionTo('manage inventory movements') || $user->hasPermissionTo('delete inventory adjustments')) && 
+               $user->branch_id === $movement->item->branch_id;
     }
 
     /**
@@ -55,8 +55,8 @@ class MovementPolicy
      */
     public function restore(User $user, Movement $movement): bool
     {
-        return $user->hasPermissionTo('manage inventory movements') && 
-               $user->company_id === $movement->item->company_id;
+        return ($user->hasPermissionTo('manage inventory movements') || $user->hasPermissionTo('edit inventory adjustments')) && 
+               $user->branch_id === $movement->item->branch_id;
     }
 
     /**
@@ -64,7 +64,7 @@ class MovementPolicy
      */
     public function forceDelete(User $user, Movement $movement): bool
     {
-        return $user->hasPermissionTo('manage inventory movements') && 
-               $user->company_id === $movement->item->company_id;
+        return ($user->hasPermissionTo('manage inventory movements') || $user->hasPermissionTo('delete inventory adjustments')) && 
+               $user->branch_id === $movement->item->branch_id;
     }
 }

@@ -28,7 +28,17 @@ class ChartAccountController extends Controller
         $accountClasses = AccountClass::all();
         $cashFlowCategories = CashFlowCategory::all();
         $equityCategories = EquityCategory::all();
-        return view('chart-accounts.create', compact('accountClassGroups', 'accountClasses', 'cashFlowCategories', 'equityCategories'));
+        
+        // Build class ranges mapping
+        $classRanges = [];
+        foreach ($accountClasses as $class) {
+            $classRanges[$class->id] = [
+                'from' => $class->range_from,
+                'to' => $class->range_to
+            ];
+        }
+        
+        return view('chart-accounts.create', compact('accountClassGroups', 'accountClasses', 'cashFlowCategories', 'equityCategories', 'classRanges'));
     }
 
     /**
@@ -60,7 +70,17 @@ class ChartAccountController extends Controller
         $accountClasses = AccountClass::all();
         $cashFlowCategories = CashFlowCategory::all();
         $equityCategories = EquityCategory::all();
-        return view('chart-accounts.edit', compact('chartAccount', 'accountClassGroups', 'accountClasses', 'cashFlowCategories', 'equityCategories'));
+        
+        // Build class ranges mapping
+        $classRanges = [];
+        foreach ($accountClasses as $class) {
+            $classRanges[$class->id] = [
+                'from' => $class->range_from,
+                'to' => $class->range_to
+            ];
+        }
+        
+        return view('chart-accounts.edit', compact('chartAccount', 'accountClassGroups', 'accountClasses', 'cashFlowCategories', 'equityCategories', 'classRanges'));
     }
 
     /**

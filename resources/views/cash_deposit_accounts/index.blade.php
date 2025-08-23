@@ -20,7 +20,7 @@
                     <div class="card-body d-flex align-items-center">
                         <div class="flex-grow-1">
                             <p class="text-muted mb-1">Total Types</p>
-                            <h4 class="mb-0 fw-bold">{{ $cashDepositAccounts->count() }}</h4>
+                            <h4 class="mb-0 fw-bold" id="total-count">-</h4>
                         </div>
                         <div class="widgets-icons bg-gradient-warning text-primary"><i class='bx bx-refresh'></i></div>
                     </div>
@@ -39,7 +39,7 @@
                 </div>
 
                 <div class="table-responsive">
-                    <table class="table table-bordered dt-responsive nowrap" id="collateralTable">
+                    <table class="table table-bordered dt-responsive nowrap" id="cash-deposit-accounts-table">
                         <thead>
                             <tr>
                                 <th>Name</th>
@@ -50,50 +50,7 @@
                                 <th class="text-center">Actions</th>
                             </tr>
                         </thead>
-                        <tbody>
-                            @foreach($cashDepositAccounts as $type)
-                                <tr>
-                                    <td>{{ $type->name }}</td>
-                                    <td>{{ $type->chartAccount->account_name ?? 'N/A' }}</td>
-                                    <td>{{ $type->description ?? '-' }}</td>
-                                    <td>
-                                        @if($type->is_active)
-                                            <span class="badge bg-success">Active</span>
-                                        @else
-                                            <span class="badge bg-secondary">Inactive</span>
-                                        @endif
-                                    </td>
-                                    <td>{{ $type->created_at->format('Y-m-d') }}</td>
-                                    <td class="text-center">
-                                    <div class="btn-group" role="group">
-                                        <a href="{{ route('cash_deposit_accounts.show', $type) }}"
-                                        class="btn btn-sm btn-outline-info"
-                                        title="View Details">
-                                        View
-                                        </a>
-                                        <a href="{{ route('cash_deposit_accounts.edit', $type) }}" 
-                                        class="btn btn-sm btn-outline-warning" 
-                                        title="Edit">
-                                        Edit
-                                        </a>
-
-                                        <form action="{{ route('cash_deposit_accounts.destroy', $type) }}" 
-                                            method="POST" 
-                                            class="d-inline delete-form">
-                                            @csrf
-                                            @method('DELETE')
-                                            <button type="submit" 
-                                                    class="btn btn-sm btn-outline-danger" 
-                                                    title="Delete" 
-                                                    data-name="{{ $type->name }}">
-                                                Delete
-                                            </button>
-                                        </form>
-                                    </div>
-                                </td>
-                                </tr>
-                            @endforeach
-                        </tbody>
+                        <tbody></tbody>
                     </table>
                 </div>
 
@@ -106,20 +63,93 @@
 
 @push('scripts')
 <script>
-    $(document).ready(function() {
-        $('#collateralTable').DataTable({
-            responsive: true,
-            order: [[0, 'asc']],
-            pageLength: 10,
-            language: {
-                search: "",
-                searchPlaceholder: "Search types..."
+$(document).ready(function() {
+    const table = $('#cash-deposit-accounts-table').DataTable({
+        processing: true,
+        serverSide: true,
+        ajax: {
+            url: '{{ route("cash_deposit_accounts.index") }}',
+            type: 'GET'
+        },
+        columns: [
+            { data: 'name' },
+            { data: 'chartAccount.account_name' },
+            { data: 'description' },
+            { data: 'status_badge' },
+            { data: 'formatted_date' },
+            { 
+                data: 'actions',
+                orderable: false,
+                searchable: false
+            }
+        ],
+        order: [[0, 'asc']], // Sort by name ascending
+        pageLength: 10,
+        responsive: true,
+        language: {
+            processing: '<div class="spinner-border text-primary" role="status"><span class="visually-hidden">Loading...</span></div>',
+            search: "Search Types:",
+            lengthMenu: "Show _MENU_ types per page",
+            info: "Showing _START_ to _END_ of _TOTAL_ types",
+            infoEmpty: "Showing 0 to 0 of 0 types",
+            infoFiltered: "(filtered from _MAX_ total types)",
+            emptyTable: `
+                <div class="text-center text-muted py-4">
+                    <i class="bx bx-credit-card fs-1 d-block mb-2"></i>
+                    <h6>No Cash Deposit Types Found</h6>
+                    <p class="mb-0">Get started by creating your first cash deposit type</p>
+                    <a href="{{ route('cash_deposit_accounts.create') }}" class="btn btn-primary btn-sm mt-2">
+                        <i class="bx bx-plus me-1"></i> Add Type
+                    </a>
+                </div>
+            `
+        },
+        drawCallback: function(settings) {
+            // Update total count
+            $('#total-count').text(settings.json.recordsTotal || 0);
+        }
+    });
+
+    // Search functionality
+    $('#search-input').on('keyup', function() {
+        table.search(this.value).draw();
+    });
+
+    // Refresh table when needed
+    function refreshTable() {
+        table.ajax.reload(null, false);
+    }
+
+    // Global function to be called from other scripts
+    window.refreshCashDepositAccountsTable = refreshTable;
+    
+    // Handle delete form submissions
+    $(document).on('submit', '.delete-form', function(e) {
+        e.preventDefault();
+        const form = $(this);
+        const typeName = form.find('button').data('name');
+        
+        if (!confirm(`Are you sure you want to delete cash deposit type "${typeName}"? This action cannot be undone.`)) {
+            return;
+        }
+
+        $.ajax({
+            url: form.attr('action'),
+            type: 'POST',
+            data: form.serialize(),
+            success: function(response) {
+                if (response.success) {
+                    alert('Cash deposit type deleted successfully');
+                    table.ajax.reload(); // Reload DataTable
+                } else {
+                    alert('Error: ' + response.message);
+                }
             },
-            columnDefs: [
-                { targets: -1, orderable: false, searchable: false, responsivePriority: 1 },
-                { targets: [0, 1], responsivePriority: 2 }
-            ]
+            error: function(xhr) {
+                alert('Error deleting cash deposit type. Please try again.');
+            }
         });
     });
+});
 </script>
 @endpush

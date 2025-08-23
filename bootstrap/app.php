@@ -14,8 +14,10 @@ return Application::configure(basePath: dirname(__DIR__))
                 $middleware->alias([
                     'company.scope' => \App\Http\Middleware\CompanyScopeMiddleware::class,
                     'role' => \App\Http\Middleware\CheckRole::class,
+                    'permission' => \App\Http\Middleware\CheckPermission::class,
                     'apply.settings' => \App\Http\Middleware\ApplySystemSettings::class,
                     'set.locale' => \App\Http\Middleware\SetLocale::class,
+                    'check.inventory.cost.method' => \App\Http\Middleware\CheckInventoryCostMethod::class,
                 ]);
                 
                 // Apply system settings globally

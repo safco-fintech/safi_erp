@@ -29,14 +29,21 @@ use App\Http\Controllers\ChartAccountController;
 use App\Http\Controllers\BankAccountController;
 use App\Http\Controllers\CashDepositAccountController;
 use App\Http\Controllers\CashDepositController;
+use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\JournalController;
 
 use App\Http\Controllers\FiletypeController;
 use App\Http\Controllers\Inventory\ItemController;
 use App\Http\Controllers\Inventory\CategoryController;
 use App\Http\Controllers\Inventory\MovementController;
+use App\Http\Controllers\Inventory\TransferController;
 use App\Http\Controllers\InventoryController;
 use App\Http\Controllers\PurchaseController;
+use App\Http\Controllers\ReportsController;
+use App\Http\Controllers\Sales\DeliveryController;
+use App\Http\Controllers\Sales\SalesInvoiceController;
+use App\Http\Controllers\Sales\SalesOrderController;
+use App\Http\Controllers\Sales\SalesProformaController;
 
 Route::get('/', [AuthController::class, 'showLoginForm'])->name('login');
 Route::post('/login', [AuthController::class, 'login']);
@@ -68,13 +75,14 @@ Route::get('/test-language', function () {
 Route::get('/request-email-otp', [OtpEmailController::class, 'showEmailForm'])->name('email-otp-form');
 Route::post('/send-email-otp', [OtpEmailController::class, 'sendOtpEmail'])->name('email-otp-send');
 
-Route::get('/dashboard', [App\Http\Controllers\DashboardController::class, 'index'])->middleware('auth')->name('dashboard');
+Route::get('/dashboard', [DashboardController::class, 'index'])->middleware('auth')->name('dashboard');
 
 // Reports Route
-Route::get('/reports', [App\Http\Controllers\ReportsController::class, 'index'])->middleware('auth')->name('reports.index');
-Route::get('/reports/customers', [App\Http\Controllers\ReportsController::class, 'customers'])->middleware('auth')->name('reports.customers');
-Route::get('/reports/transactions', [App\Http\Controllers\ReportsController::class, 'transactions'])->middleware('auth')->name('reports.transactions');
-Route::get('/reports/sales', [App\Http\Controllers\ReportsController::class, 'sales'])->middleware('auth')->name('reports.sales');
+Route::get('/reports', [ReportsController::class, 'index'])->middleware('auth')->name('reports.index');
+Route::get('/reports/customers', [ReportsController::class, 'customers'])->middleware('auth')->name('reports.customers');
+Route::get('/reports/inventory', [ReportsController::class, 'transactions'])->middleware('auth')->name('reports.inventory');
+Route::get('/reports/sales', [ReportsController::class, 'sales'])->middleware('auth')->name('reports.sales');
+Route::get('/reports/accounting', [ReportsController::class, 'accounting'])->middleware('auth')->name('reports.accounting');
 
 ////////////////////////////////////////ROLES & PERMISSIONSMANAGEMENT /////////////////////////////////////////////
 Route::middleware(['auth'])->group(function () {
@@ -190,13 +198,13 @@ Route::prefix('settings')->name('settings.')->middleware(['auth', 'company.scope
     Route::put('/inventory-settings', [SettingsController::class, 'updateInventorySettings'])->name('inventory.update');
     
     // Inventory Locations
-    Route::get('/inventory-settings/locations', [SettingsController::class, 'inventoryLocations'])->name('inventory.locations.index');
-    Route::get('/inventory-settings/locations/create', [SettingsController::class, 'createInventoryLocation'])->name('inventory.locations.create');
-    Route::post('/inventory-settings/locations', [SettingsController::class, 'storeInventoryLocation'])->name('inventory.locations.store');
-    Route::get('/inventory-settings/locations/{location}', [SettingsController::class, 'showInventoryLocation'])->name('inventory.locations.show');
-    Route::get('/inventory-settings/locations/{location}/edit', [SettingsController::class, 'editInventoryLocation'])->name('inventory.locations.edit');
-    Route::put('/inventory-settings/locations/{location}', [SettingsController::class, 'updateInventoryLocation'])->name('inventory.locations.update');
-    Route::delete('/inventory-settings/locations/{location}', [SettingsController::class, 'destroyInventoryLocation'])->name('inventory.locations.destroy');
+    Route::get('/inventory-settings/locations', [SettingsController::class, 'inventoryLocations'])->name('inventory.locations.index')->middleware('check.inventory.cost.method');
+    Route::get('/inventory-settings/locations/create', [SettingsController::class, 'createInventoryLocation'])->name('inventory.locations.create')->middleware('check.inventory.cost.method');
+    Route::post('/inventory-settings/locations', [SettingsController::class, 'storeInventoryLocation'])->name('inventory.locations.store')->middleware('check.inventory.cost.method');
+    Route::get('/inventory-settings/locations/{location}', [SettingsController::class, 'showInventoryLocation'])->name('inventory.locations.show')->middleware('check.inventory.cost.method');
+    Route::get('/inventory-settings/locations/{location}/edit', [SettingsController::class, 'editInventoryLocation'])->name('inventory.locations.edit')->middleware('check.inventory.cost.method');
+    Route::put('/inventory-settings/locations/{location}', [SettingsController::class, 'updateInventoryLocation'])->name('inventory.locations.update')->middleware('check.inventory.cost.method');
+    Route::delete('/inventory-settings/locations/{location}', [SettingsController::class, 'destroyInventoryLocation'])->name('inventory.locations.destroy')->middleware('check.inventory.cost.method');
 });
 
 ////////////////////////////////////////////// END SETTINGS ROUTES /////////////////////////////////////////////
@@ -417,44 +425,64 @@ Route::delete('/budgets/{budget}', [BudgetController::class, 'destroy'])->name('
 
 ////////////////////////////////////////////// INVENTORY MANAGEMENT ///////////////////////////////////////////
 
-Route::prefix('inventory')->name('inventory.')->middleware(['auth', 'company.scope'])->group(function () {
+Route::prefix('inventory')->name('inventory.')->middleware(['auth', 'company.scope', 'check.inventory.cost.method'])->group(function () {
     // Inventory Management Dashboard
-    Route::get('/', [App\Http\Controllers\InventoryController::class, 'index'])->name('index');
+    Route::get('/', [InventoryController::class, 'index'])->name('index');
     
     // Inventory Items
-    Route::get('/items', [App\Http\Controllers\Inventory\ItemController::class, 'index'])->name('items.index');
-    Route::get('/items/create', [App\Http\Controllers\Inventory\ItemController::class, 'create'])->name('items.create');
-    Route::post('/items', [App\Http\Controllers\Inventory\ItemController::class, 'store'])->name('items.store');
-    Route::post('/items/import', [App\Http\Controllers\Inventory\ItemController::class, 'import'])->name('items.import');
-    Route::get('/items/download-template', [App\Http\Controllers\Inventory\ItemController::class, 'downloadTemplate'])->name('items.download-template');
-    Route::get('/items/{item}', [App\Http\Controllers\Inventory\ItemController::class, 'show'])->name('items.show');
-    Route::get('/items/{item}/edit', [App\Http\Controllers\Inventory\ItemController::class, 'edit'])->name('items.edit');
-    Route::put('/items/{item}', [App\Http\Controllers\Inventory\ItemController::class, 'update'])->name('items.update');
-    Route::delete('/items/{item}', [App\Http\Controllers\Inventory\ItemController::class, 'destroy'])->name('items.destroy');
+    Route::get('/items', [ItemController::class, 'index'])->name('items.index');
+    Route::get('/items/create', [ItemController::class, 'create'])->name('items.create');
+    Route::post('/items', [ItemController::class, 'store'])->name('items.store');
+    Route::post('/items/import', [ItemController::class, 'import'])->name('items.import');
+    Route::get('/items/download-template', [ItemController::class, 'downloadTemplate'])->name('items.download-template');
+    Route::get('/items/{encodedId}', [ItemController::class, 'show'])->name('items.show');
+    Route::get('/items/{encodedId}/edit', [ItemController::class, 'edit'])->name('items.edit');
+    Route::put('/items/{encodedId}', [ItemController::class, 'update'])->name('items.update');
+    Route::delete('/items/{encodedId}', [ItemController::class, 'destroy'])->name('items.destroy');
 
     // Inventory Categories
-    Route::get('/categories', [App\Http\Controllers\Inventory\CategoryController::class, 'index'])->name('categories.index');
-    Route::get('/categories/create', [App\Http\Controllers\Inventory\CategoryController::class, 'create'])->name('categories.create');
-    Route::post('/categories', [App\Http\Controllers\Inventory\CategoryController::class, 'store'])->name('categories.store');
-    Route::get('/categories/{category}/edit', [App\Http\Controllers\Inventory\CategoryController::class, 'edit'])->name('categories.edit');
-    Route::put('/categories/{category}', [App\Http\Controllers\Inventory\CategoryController::class, 'update'])->name('categories.update');
-    Route::delete('/categories/{category}', [App\Http\Controllers\Inventory\CategoryController::class, 'destroy'])->name('categories.destroy');
+    Route::get('/categories', [CategoryController::class, 'index'])->name('categories.index');
+    Route::get('/categories/create', [CategoryController::class, 'create'])->name('categories.create');
+    Route::post('/categories', [CategoryController::class, 'store'])->name('categories.store');
+    Route::get('/categories/{category}/edit', [CategoryController::class, 'edit'])->name('categories.edit');
+    Route::put('/categories/{category}', [CategoryController::class, 'update'])->name('categories.update');
+    Route::delete('/categories/{category}', [CategoryController::class, 'destroy'])->name('categories.destroy');
 
     // Stock Movements
-    Route::get('/movements', [App\Http\Controllers\Inventory\MovementController::class, 'index'])->name('movements.index');
-    Route::get('/movements/create', [App\Http\Controllers\Inventory\MovementController::class, 'create'])->name('movements.create');
-    Route::post('/movements', [App\Http\Controllers\Inventory\MovementController::class, 'store'])->name('movements.store');
-    Route::get('/movements/{movement}', [App\Http\Controllers\Inventory\MovementController::class, 'show'])->name('movements.show');
-    Route::get('/movements/{movement}/edit', [App\Http\Controllers\Inventory\MovementController::class, 'edit'])->name('movements.edit');
-    Route::put('/movements/{movement}', [App\Http\Controllers\Inventory\MovementController::class, 'update'])->name('movements.update');
-    Route::delete('/movements/{movement}', [App\Http\Controllers\Inventory\MovementController::class, 'destroy'])->name('movements.destroy');
+    Route::get('/movements', [MovementController::class, 'index'])->name('movements.index');
+    Route::get('/movements/create', [MovementController::class, 'create'])->name('movements.create');
+    Route::post('/movements', [MovementController::class, 'store'])->name('movements.store');
+    Route::get('/movements/{movement}', [MovementController::class, 'show'])->name('movements.show');
+    Route::get('/movements/{movement}/edit', [MovementController::class, 'edit'])->name('movements.edit');
+    Route::put('/movements/{movement}', [MovementController::class, 'update'])->name('movements.update');
+    Route::delete('/movements/{movement}', [MovementController::class, 'destroy'])->name('movements.destroy');
+
+    // Transfers
+    Route::get('/transfers', [TransferController::class, 'index'])->name('transfers.index');
+    Route::get('/transfers/create', [TransferController::class, 'create'])->name('transfers.create');
+    Route::post('/transfers', [TransferController::class, 'store'])->name('transfers.store');
+    Route::get('/transfers/{transfer}', [TransferController::class, 'show'])->name('transfers.show');
+    Route::get('/transfers/{transfer}/edit', [TransferController::class, 'edit'])->name('transfers.edit');
+    Route::put('/transfers/{transfer}', [TransferController::class, 'update'])->name('transfers.update');
+    Route::delete('/transfers/{transfer}', [TransferController::class, 'destroy'])->name('transfers.destroy');
 });
+
+// API Routes for AJAX calls
+Route::get('/api/branches/{branch}/locations', function($branchId) {
+    $locations = \App\Models\InventoryLocation::where('branch_id', $branchId)
+        ->where('is_active', true)
+        ->select('id', 'name')
+        ->orderBy('name')
+        ->get();
+    
+    return response()->json($locations);
+})->name('api.branches.locations');
 
 ////////////////////////////////////////////// END INVENTORY MANAGEMENT ///////////////////////////////////////////
 
 ////////////////////////////////////////////// PURCHASE MANAGEMENT ///////////////////////////////////////////
 
-Route::prefix('purchases')->name('purchases.')->middleware(['auth', 'company.scope'])->group(function () {
+Route::prefix('purchases')->name('purchases.')->middleware(['auth', 'company.scope', 'check.inventory.cost.method'])->group(function () {
     Route::get('/', [PurchaseController::class, 'index'])->name('index');
 });
 
@@ -474,10 +502,14 @@ Route::middleware(['auth'])->group(function () {
     Route::get('customers/download-sample', [CustomerController::class, 'downloadSample'])->name('customers.download-sample');
 
     // Parameterized routes (must come after specific routes)
-    Route::get('customers/{customer}', [CustomerController::class, 'show'])->name('customers.show');
-    Route::get('customers/{customer}/edit', [CustomerController::class, 'edit'])->name('customers.edit');
-    Route::put('customers/{customer}', [CustomerController::class, 'update'])->name('customers.update');
-    Route::delete('customers/{customer}', [CustomerController::class, 'destroy'])->name('customers.destroy');
+    Route::get('customers/{encodedId}', [CustomerController::class, 'show'])->name('customers.show');
+    Route::get('customers/{encodedId}/edit', [CustomerController::class, 'edit'])->name('customers.edit');
+    Route::put('customers/{encodedId}', [CustomerController::class, 'update'])->name('customers.update');
+    Route::delete('customers/{encodedId}', [CustomerController::class, 'destroy'])->name('customers.destroy');
+    
+    // Customer DataTable routes
+    Route::get('customers/{encodedId}/deposits-datatable', [CustomerController::class, 'cashDepositsDataTable'])->name('customers.deposits.datatable');
+    Route::get('customers/{encodedId}/invoices-datatable', [CustomerController::class, 'unpaidInvoicesDataTable'])->name('customers.invoices.datatable');
 });
 
 ////////////////////////////////////////////// END CUSTOMER MANAGEMENT ///////////////////////////////////////////
@@ -490,14 +522,59 @@ Route::middleware(['auth'])->group(function () {
 
 ////////////////////////////////////////////// CASH DEPOSITS MANAGEMENT ///////////////////////////////////////////
 
-Route::middleware(['auth'])->prefix('cash_deposits')->group(function () {
+Route::middleware(['auth', 'company.scope'])->prefix('cash_deposits')->group(function () {
+    // Debug route to check user context
+    Route::get('/debug-user', function () {
+        $user = auth()->user();
+        return response()->json([
+            'user_id' => $user->id,
+            'user_name' => $user->name,
+            'branch_id' => $user->branch_id,
+            'company_id' => $user->company_id,
+            'permissions' => $user->getAllPermissions()->pluck('name'),
+            'has_delete_permission' => $user->can('delete cash deposit'),
+            'current_company_id' => config('app.current_company_id'),
+            'current_branch_id' => config('app.current_branch_id'),
+        ]);
+    })->name('cash_deposits.debug');
+
+    // Test route for debugging cash deposit creation
+    Route::post('/test-create', function (Request $request) {
+        try {
+            $user = Auth::user();
+            if (!$user) {
+                return response()->json(['error' => 'Not authenticated'], 401);
+            }
+            
+            $data = $request->only(['customer_id', 'type_id']);
+            $data['amount'] = 0;
+            $data['branch_id'] = $user->branch_id;
+            $data['company_id'] = $user->company_id;
+            
+            $cashDeposit = App\Models\CashDeposit::create($data);
+            
+            return response()->json([
+                'success' => true,
+                'message' => 'Cash deposit created successfully',
+                'id' => $cashDeposit->id
+            ]);
+        } catch (Exception $e) {
+            return response()->json([
+                'error' => $e->getMessage(),
+                'trace' => $e->getTraceAsString()
+            ], 500);
+        }
+    })->name('cash_deposits.test');
+
     Route::get('/', [CashDepositController::class, 'index'])->name('cash_deposits.index');
     Route::get('/create', [CashDepositController::class, 'create'])->name('cash_deposits.create');
     Route::post('/', [CashDepositController::class, 'store'])->name('cash_deposits.store');
-    Route::get('/{cashdeposit}', [CashDepositController::class, 'show'])->name('cash_deposits.show');
-    Route::get('/{cashdeposit}/edit', [CashDepositController::class, 'edit'])->name('cash_deposits.edit');
-    Route::delete('/{cashdeposit}/delete', [CashDepositController::class, 'destroy'])->name('cash_deposits.destroy');
-    Route::put('/{cashdeposit}', [CashDepositController::class, 'update'])->name('cash_deposits.update');
+    Route::get('/{CashDeposit}', [CashDepositController::class, 'show'])->name('cash_deposits.show');
+    Route::get('/{CashDeposit}/edit', [CashDepositController::class, 'edit'])->name('cash_deposits.edit');
+    Route::delete('/{CashDeposit}/delete', [CashDepositController::class, 'destroy'])->name('cash_deposits.destroy');
+    Route::put('/{CashDeposit}', [CashDepositController::class, 'update'])->name('cash_deposits.update');
+    Route::get('/customer/{encodedCustomerId}/transactions', [CashDepositController::class, 'customerTransactions'])->name('cash_deposits.customer_transactions');
+    Route::get('/customer/{encodedCustomerId}/transactions-datatable', [CashDepositController::class, 'customerTransactionsDataTable'])->name('cash_deposits.customer_transactions.datatable');
 
 
     // Direct Receipt and Payment Routes for Cash Deposit
@@ -510,9 +587,9 @@ Route::middleware(['auth'])->prefix('cash_deposits')->group(function () {
     Route::delete('/payments/{payment}', [CashDepositController::class, 'deletePayment'])->name('payments.destroy');
 
     // Deposit and Withdrawal routes
-    Route::get('/{cashdeposit}/deposit', [CashDepositController::class, 'deposit'])->name('cash_deposits.deposit');
+    Route::get('/{CashDeposit}/deposit', [CashDepositController::class, 'deposit'])->name('cash_deposits.deposit');
     Route::post('/deposit-store', [CashDepositController::class, 'depositStore'])->name('cash_deposits.depositStore');
-    Route::get('/{cashdeposit}/withdraw', [CashDepositController::class, 'withdraw'])->name('cash_deposits.withdraw');
+    Route::get('/{CashDeposit}/withdraw', [CashDepositController::class, 'withdraw'])->name('cash_deposits.withdraw');
     Route::post('/withdraw-store', [CashDepositController::class, 'withdrawStore'])->name('cash_deposits.withdrawStore');
 });
 
@@ -534,7 +611,7 @@ Route::middleware(['auth'])->group(function () {
 
 ////////////////////////////////////////////// SALES MANAGEMENT ///////////////////////////////////////////
 
-Route::prefix('sales')->name('sales.')->middleware(['auth', 'company.scope'])->group(function () {
+Route::prefix('sales')->name('sales.')->middleware(['auth', 'company.scope', 'check.inventory.cost.method'])->group(function () {
     Route::get('/', [App\Http\Controllers\Sales\SalesController::class, 'index'])->name('index');
     
     // Test endpoint for debugging
@@ -547,26 +624,44 @@ Route::prefix('sales')->name('sales.')->middleware(['auth', 'company.scope'])->g
     })->name('test-auth');
     
                     // Sales Proforma Routes
-                Route::resource('proformas', App\Http\Controllers\Sales\SalesProformaController::class);
-                Route::get('proformas/item-details/{id}', [App\Http\Controllers\Sales\SalesProformaController::class, 'getItemDetails'])->name('proformas.item-details');
-                Route::patch('proformas/{id}/status', [App\Http\Controllers\Sales\SalesProformaController::class, 'updateStatus'])->name('proformas.update-status');
-                Route::post('proformas/{id}/convert', [App\Http\Controllers\Sales\SalesProformaController::class, 'convertToDocument'])->name('proformas.convert');
-                Route::get('proformas/{id}/export-pdf', [App\Http\Controllers\Sales\SalesProformaController::class, 'exportPdf'])->name('proformas.export-pdf');
+                Route::resource('proformas', SalesProformaController::class);
+                Route::get('proformas/item-details/{id}', [SalesProformaController::class, 'getItemDetails'])->name('proformas.item-details');
+                Route::patch('proformas/{id}/status', [SalesProformaController::class, 'updateStatus'])->name('proformas.update-status');
+                Route::post('proformas/{id}/convert', [SalesProformaController::class, 'convertToDocument'])->name('proformas.convert');
+                Route::get('proformas/{id}/export-pdf', [SalesProformaController::class, 'exportPdf'])->name('proformas.export-pdf');
                 
                 // Sales Order Routes
-Route::resource('orders', App\Http\Controllers\Sales\SalesOrderController::class);
-Route::get('orders/item-details/{id}', [App\Http\Controllers\Sales\SalesOrderController::class, 'getItemDetails'])->name('orders.item-details');
-Route::patch('orders/{id}/status', [App\Http\Controllers\Sales\SalesOrderController::class, 'updateStatus'])->name('orders.update-status');
-Route::get('orders/convert-from-proforma/{proformaId}', [App\Http\Controllers\Sales\SalesOrderController::class, 'convertFromProforma'])->name('orders.convert-from-proforma');
+Route::resource('orders', SalesOrderController::class);
+Route::get('orders/item-details/{id}', [SalesOrderController::class, 'getItemDetails'])->name('orders.item-details');
+Route::patch('orders/{id}/status', [SalesOrderController::class, 'updateStatus'])->name('orders.update-status');
+Route::get('orders/convert-from-proforma/{proformaId}', [SalesOrderController::class, 'convertFromProforma'])->name('orders.convert-from-proforma');
+Route::post('orders/{id}/convert-to-invoice', [SalesOrderController::class, 'convertToInvoice'])->name('orders.convert-to-invoice');
+Route::post('orders/{id}/convert-to-delivery', [SalesOrderController::class, 'convertToDelivery'])->name('orders.convert-to-delivery');
+Route::post('orders/{id}/convert-to-cash', [SalesOrderController::class, 'convertToCash'])->name('orders.convert-to-cash');
+
+// Sales Invoice Routes
+    Route::get('invoices', [SalesInvoiceController::class, 'index'])->name('invoices.index');
+    Route::get('invoices/create', [SalesInvoiceController::class, 'create'])->name('invoices.create');
+    Route::post('invoices', [SalesInvoiceController::class, 'store'])->name('invoices.store');
+    Route::get('invoices/{encodedId}', [SalesInvoiceController::class, 'show'])->name('invoices.show');
+    Route::get('invoices/{encodedId}/edit', [SalesInvoiceController::class, 'edit'])->name('invoices.edit');
+    Route::put('invoices/{encodedId}', [SalesInvoiceController::class, 'update'])->name('invoices.update');
+    Route::delete('invoices/{encodedId}', [SalesInvoiceController::class, 'destroy'])->name('invoices.destroy');
+    
+    Route::get('invoices/item-details/{id}', [SalesInvoiceController::class, 'getInventoryItem'])->name('invoices.item-details');
+    Route::post('invoices/convert-from-order/{orderId}', [SalesInvoiceController::class, 'convertFromOrder'])->name('invoices.convert-from-order');
+    Route::get('invoices/{encodedId}/payment', [SalesInvoiceController::class, 'showPaymentForm'])->name('invoices.payment-form');
+    Route::post('invoices/{encodedId}/payment', [SalesInvoiceController::class, 'recordPayment'])->name('invoices.record-payment');
+    Route::post('invoices/{encodedId}/reverse-payment', [SalesInvoiceController::class, 'reversePayment'])->name('invoices.reverse-payment');
 
 // Delivery Routes
-Route::resource('deliveries', App\Http\Controllers\Sales\DeliveryController::class);
-Route::patch('deliveries/{id}/start-picking', [App\Http\Controllers\Sales\DeliveryController::class, 'startPicking'])->name('deliveries.start-picking');
-Route::patch('deliveries/{id}/complete-picking', [App\Http\Controllers\Sales\DeliveryController::class, 'completePicking'])->name('deliveries.complete-picking');
-Route::patch('deliveries/{id}/start-delivery', [App\Http\Controllers\Sales\DeliveryController::class, 'startDelivery'])->name('deliveries.start-delivery');
-Route::patch('deliveries/{id}/complete-delivery', [App\Http\Controllers\Sales\DeliveryController::class, 'completeDelivery'])->name('deliveries.complete-delivery');
-Route::get('deliveries/{id}/generate-note', [App\Http\Controllers\Sales\DeliveryController::class, 'generateDeliveryNote'])->name('deliveries.generate-note');
-Route::get('deliveries/convert-from-order/{orderId}', [App\Http\Controllers\Sales\DeliveryController::class, 'convertFromOrder'])->name('deliveries.convert-from-order');
+Route::resource('deliveries', DeliveryController::class);
+Route::patch('deliveries/{id}/start-picking', [DeliveryController::class, 'startPicking'])->name('deliveries.start-picking');
+Route::patch('deliveries/{id}/complete-picking', [DeliveryController::class, 'completePicking'])->name('deliveries.complete-picking');
+Route::patch('deliveries/{id}/start-delivery', [DeliveryController::class, 'startDelivery'])->name('deliveries.start-delivery');
+Route::patch('deliveries/{id}/complete-delivery', [DeliveryController::class, 'completeDelivery'])->name('deliveries.complete-delivery');
+Route::get('deliveries/{id}/generate-note', [DeliveryController::class, 'generateDeliveryNote'])->name('deliveries.generate-note');
+Route::get('deliveries/convert-from-order/{orderId}', [DeliveryController::class, 'convertFromOrder'])->name('deliveries.convert-from-order');
 });
 
 ////////////////////////////////////////////// END SALES MANAGEMENT ///////////////////////////////////////////

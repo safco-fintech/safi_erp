@@ -85,11 +85,26 @@
                                 <button type="button" class="btn btn-success" onclick="updateStatus('approved')">
                                     <i class="bx bx-check-circle me-1"></i> Approve Order
                                 </button>
+                                <button type="button" class="btn btn-danger" onclick="updateStatus('rejected')">
+                                    <i class="bx bx-x-circle me-1"></i> Reject Order
+                                </button>
+                            @endif
+
+                            @if($order->status === 'approved')
+                                <button type="button" class="btn btn-primary" onclick="convertToInvoice()">
+                                    <i class="bx bx-receipt me-1"></i> Convert to Invoice
+                                </button>
+                                <button type="button" class="btn btn-info" onclick="convertToDelivery()">
+                                    <i class="bx bx-package me-1"></i> Convert to Delivery
+                                </button>
+                                <button type="button" class="btn btn-success" onclick="convertToCash()">
+                                    <i class="bx bx-money me-1"></i> Convert to Cash
+                                </button>
                             @endif
 
                             @if($order->status === 'draft')
                                 <button type="button" class="btn btn-danger" onclick="deleteOrder()">
-                                    <i class="bx bx-trash me-1"></i> Delete Order
+                                    <i class="bx bx-trash me-1"></i> Move to Trash
                                 </button>
                             @endif
 
@@ -246,50 +261,241 @@
 @push('scripts')
 <script>
 function updateStatus(status) {
-    if (!confirm('Are you sure you want to update the order status?')) {
-        return;
+    try {
+        const statusText = status.replace('_', ' ').toUpperCase();
+        let title, text, icon;
+        
+        if (status === 'pending_approval') {
+            title = 'Submit for Approval?';
+            text = 'Are you sure you want to mark this order as PENDING APPROVAL? This will send it for review.';
+            icon = 'question';
+        } else if (status === 'approved') {
+            title = 'Approve Order?';
+            text = 'Are you sure you want to approve this order? This will allow it to be converted to invoice or delivery.';
+            icon = 'success';
+        } else if (status === 'rejected') {
+            title = 'Reject Order?';
+            text = 'Are you sure you want to reject this order? This action cannot be undone.';
+            icon = 'warning';
+        } else {
+            title = 'Are you sure?';
+            text = `Mark order as ${statusText}?`;
+            icon = 'question';
+        }
+        
+        Swal.fire({
+            title: title,
+            text: text,
+            icon: icon,
+            showCancelButton: true,
+            confirmButtonText: 'Yes, proceed',
+            cancelButtonText: 'Cancel'
+        }).then((result) => {
+            if (!result.isConfirmed) return;
+            
+            $.ajax({
+                url: '{{ route("sales.orders.update-status", Hashids::encode($order->id)) }}',
+                type: 'PATCH',
+                data: {
+                    _token: '{{ csrf_token() }}',
+                    status: status
+                },
+                success: function(response) {
+                    if (response.success) {
+                        Swal.fire('Updated', 'Order status updated successfully', 'success').then(() => {
+                            location.reload();
+                        });
+                    } else {
+                        Swal.fire('Error', response.message || 'Failed to update order status', 'error');
+                    }
+                },
+                error: function(xhr) {
+                    console.error('AJAX Error:', xhr);
+                    Swal.fire('Error', 'Error updating order status. Please try again.', 'error');
+                }
+            });
+        });
+    } catch (error) {
+        console.error('JavaScript Error:', error);
+        Swal.fire('Error', 'An unexpected error occurred. Please try again.', 'error');
     }
+}
 
-    $.ajax({
-        url: '{{ route("sales.orders.update-status", $order->id) }}',
-        type: 'PATCH',
-        data: {
-            _token: '{{ csrf_token() }}',
-            status: status
-        },
-        success: function(response) {
-            if (response.success) {
-                location.reload();
-            } else {
-                alert('Error: ' + response.message);
-            }
-        },
-        error: function() {
-            alert('Error updating order status');
+function deleteOrder() {
+    try {
+        Swal.fire({
+            title: 'Move to Trash?',
+            text: 'Are you sure you want to move this order to trash? You can restore it later.',
+            icon: 'warning',
+            showCancelButton: true,
+            confirmButtonColor: '#d33',
+            cancelButtonColor: '#3085d6',
+            confirmButtonText: 'Yes, move to trash!',
+            cancelButtonText: 'Cancel'
+        }).then((result) => {
+            if (!result.isConfirmed) return;
+            
+            $.ajax({
+                url: '{{ route("sales.orders.destroy", Hashids::encode($order->id)) }}',
+                type: 'DELETE',
+                data: {
+                    _token: '{{ csrf_token() }}'
+                },
+                success: function(response) {
+                    if (response.success) {
+                        Swal.fire({
+                            title: 'Moved to Trash!',
+                            text: 'Order has been moved to trash successfully.',
+                            icon: 'success',
+                            showCancelButton: true,
+                            confirmButtonText: 'Go to Orders',
+                            cancelButtonText: 'Stay Here'
+                        }).then((result) => {
+                            if (result.isConfirmed) {
+                                window.location.href = '{{ route("sales.orders.index") }}';
+                            }
+                        });
+                    } else {
+                        Swal.fire('Error', response.message || 'Failed to move order to trash', 'error');
+                    }
+                },
+                error: function(xhr) {
+                    console.error('AJAX Error:', xhr);
+                    Swal.fire('Error', 'Error moving order to trash. Please try again.', 'error');
+                }
+            });
+        });
+    } catch (error) {
+        console.error('JavaScript Error:', error);
+        Swal.fire('Error', 'An unexpected error occurred. Please try again.', 'error');
+    }
+}
+
+function convertToInvoice() {
+    Swal.fire({
+        title: 'Convert to Invoice',
+        text: 'Are you sure you want to convert this order to a sales invoice? This will create a new invoice from this order.',
+        icon: 'question',
+        showCancelButton: true,
+        confirmButtonText: 'Yes, convert it!',
+        cancelButtonText: 'Cancel'
+    }).then((result) => {
+        if (result.isConfirmed) {
+            $.ajax({
+                url: '{{ route("sales.orders.convert-to-invoice", Hashids::encode($order->id)) }}',
+                type: 'POST',
+                data: {
+                    _token: '{{ csrf_token() }}'
+                },
+                success: function(response) {
+                    if (response.success) {
+                        Swal.fire({
+                            title: 'Converted Successfully!',
+                            text: 'Order has been converted to invoice successfully.',
+                            icon: 'success',
+                            showCancelButton: true,
+                            confirmButtonText: 'View Invoice',
+                            cancelButtonText: 'Stay Here'
+                        }).then((result) => {
+                            if (result.isConfirmed && response.invoice_url) {
+                                window.open(response.invoice_url, '_blank');
+                            }
+                        });
+                    } else {
+                        Swal.fire('Error', response.message || 'Failed to convert order to invoice', 'error');
+                    }
+                },
+                error: function(xhr) {
+                    console.error('AJAX Error:', xhr);
+                    Swal.fire('Error', 'Error converting order to invoice. Please try again.', 'error');
+                }
+            });
         }
     });
 }
 
-function deleteOrder() {
-    if (!confirm('Are you sure you want to delete this order? This action cannot be undone.')) {
-        return;
-    }
+function convertToDelivery() {
+    Swal.fire({
+        title: 'Convert to Delivery',
+        text: 'Are you sure you want to convert this order to a delivery note? This will create a new delivery from this order.',
+        icon: 'question',
+        showCancelButton: true,
+        confirmButtonText: 'Yes, convert it!',
+        cancelButtonText: 'Cancel'
+    }).then((result) => {
+        if (result.isConfirmed) {
+            $.ajax({
+                url: '{{ route("sales.orders.convert-to-delivery", Hashids::encode($order->id)) }}',
+                type: 'POST',
+                data: {
+                    _token: '{{ csrf_token() }}'
+                },
+                success: function(response) {
+                    if (response.success) {
+                        Swal.fire({
+                            title: 'Converted Successfully!',
+                            text: 'Order has been converted to delivery successfully.',
+                            icon: 'success',
+                            showCancelButton: true,
+                            confirmButtonText: 'View Delivery',
+                            cancelButtonText: 'Stay Here'
+                        }).then((result) => {
+                            if (result.isConfirmed && response.delivery_url) {
+                                window.open(response.delivery_url, '_blank');
+                            }
+                        });
+                    } else {
+                        Swal.fire('Error', response.message || 'Failed to convert order to delivery', 'error');
+                    }
+                },
+                error: function(xhr) {
+                    console.error('AJAX Error:', xhr);
+                    Swal.fire('Error', 'Error converting order to delivery. Please try again.', 'error');
+                }
+            });
+        }
+    });
+}
 
-    $.ajax({
-        url: '{{ route("sales.orders.destroy", $order->id) }}',
-        type: 'DELETE',
-        data: {
-            _token: '{{ csrf_token() }}'
-        },
-        success: function(response) {
-            if (response.success) {
-                window.location.href = '{{ route("sales.orders.index") }}';
-            } else {
-                alert('Error: ' + response.message);
-            }
-        },
-        error: function() {
-            alert('Error deleting order');
+function convertToCash() {
+    Swal.fire({
+        title: 'Convert to Cash Sale',
+        text: 'Are you sure you want to convert this order to a cash sale? This will create a cash transaction.',
+        icon: 'question',
+        showCancelButton: true,
+        confirmButtonText: 'Yes, convert it!',
+        cancelButtonText: 'Cancel'
+    }).then((result) => {
+        if (result.isConfirmed) {
+            $.ajax({
+                url: '{{ route("sales.orders.convert-to-cash", Hashids::encode($order->id)) }}',
+                type: 'POST',
+                data: {
+                    _token: '{{ csrf_token() }}'
+                },
+                success: function(response) {
+                    if (response.success) {
+                        Swal.fire({
+                            title: 'Converted Successfully!',
+                            text: 'Order has been converted to cash sale successfully.',
+                            icon: 'success',
+                            showCancelButton: true,
+                            confirmButtonText: 'View Cash Sale',
+                            cancelButtonText: 'Stay Here'
+                        }).then((result) => {
+                            if (result.isConfirmed && response.cash_sale_url) {
+                                window.open(response.cash_sale_url, '_blank');
+                            }
+                        });
+                    } else {
+                        Swal.fire('Error', response.message || 'Failed to convert order to cash sale', 'error');
+                    }
+                },
+                error: function(xhr) {
+                    console.error('AJAX Error:', xhr);
+                    Swal.fire('Error', 'Error converting order to cash sale. Please try again.', 'error');
+                }
+            });
         }
     });
 }

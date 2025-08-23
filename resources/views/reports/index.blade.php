@@ -28,14 +28,14 @@
                                     <a href="{{ route('reports.sales') }}" class="btn btn-outline-primary">
                                         <i class="bx bx-shopping-bag me-1"></i> Sales Reports
                                     </a>
-                                    <a href="{{ route('reports.loans') }}" class="btn btn-outline-primary">
-                                        <i class="bx bx-money me-1"></i> Loan Reports
+                                    <a href="{{ route('reports.accounting') }}" class="btn btn-outline-primary">
+                                        <i class="bx bx-money me-1"></i> Accounting Reports
                                     </a>
                                     <a href="{{ route('reports.customers') }}" class="btn btn-outline-primary">
                                         <i class="bx bx-group me-1"></i> Customer Reports
                                     </a>
-                                    <a href="{{ route('reports.transactions') }}" class="btn btn-outline-primary">
-                                        <i class="bx bx-transfer me-1"></i> Transaction Reports
+                                    <a href="{{ route('reports.inventory') }}" class="btn btn-outline-primary">
+                                        <i class="bx bx-package me-1"></i> Inventory Reports
                                     </a>
                                 </div>
                             </div>

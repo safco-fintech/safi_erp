@@ -19,7 +19,7 @@
                     <div class="card-body d-flex align-items-center">
                         <div class="flex-grow-1">
                             <p class="text-muted mb-1">Total Registered</p>
-                            <h4 class="mb-0">{{ $customers->count() ?? 0 }}</h4>
+                            <h4 class="mb-0">{{ $customerCount ?? 0 }}</h4>
                         </div>
                         <div class="widgets-icons bg-gradient-burning text-white"><i class='bx bx-group'></i></div>
                     </div>
@@ -69,61 +69,19 @@
                         </div>
 
                         <div class="table-responsive">
-                            <table class="table table-bordered table-striped nowrap" id="customersTable">
+                            <table class="table table-bordered table-striped nowrap" id="customers-table">
                                 <thead>
                                     <tr>
                                         <th>Customer No</th>
                                         <th>Name</th>
                                         <th>Phone</th>
-                                        <th>Region</th>
-                                        <th>District</th>
+                                        <th>Email</th>
                                         <th>Branch</th>
-                                        <th>Category</th>
+                                        <th>Credit Limit</th>
                                         <th class="text-center">Actions</th>
                                     </tr>
                                 </thead>
-                                <tbody>
-                                    @foreach($customers as $customer)
-                                    <tr>
-                                        <td>{{ $customer->customerNo }}</td>
-                                        <td>
-                                            <div class="d-flex align-items-center">
-                                                @php
-                                                $isGuarantor = isset($customer->category) && strtolower($customer->category) === 'guarantor';
-                                                $avatarClass = $isGuarantor ? 'bg-success' : 'bg-primary';
-                                                @endphp
-                                                <div class="avatar avatar-sm {{ $avatarClass }} rounded-circle me-2 d-flex align-items-center justify-content-center shadow" style="width:36px; height:36px;">
-                                                    <span class="avatar-title text-white fw-bold" style="font-size:1.25rem;">{{ strtoupper(substr($customer->name, 0, 1)) }}</span>
-                                                </div>
-                                                <div>
-                                                    <div class="fw-bold">{{ $customer->name }}</div>
-                                                </div>
-                                            </div>
-                                        </td>
-                                        <td>{{ $customer->phone1 }}</td>
-                                        <td>{{ $customer->region->name ?? '' }}</td>
-                                        <td>{{ $customer->district->name ?? '' }}</td>
-                                        <td>{{ optional($customer->branch)->name }}</td>
-                                        <td>{{ $customer->category }}</td>
-                                        <td class="text-center">
-                                            @can('view customer profile')
-                                            <a href="{{ route('customers.show', Hashids::encode($customer->id)) }}" class="btn btn-sm btn-outline-info"><i class="bx bx-show"></i></a>
-                                            @endcan
-
-                                            @can('edit customer')
-                                            <a href="{{ route('customers.edit',  Hashids::encode($customer->id)) }}" class="btn btn-sm btn-outline-primary"><i class="bx bx-edit"></i></a>
-                                            @endcan
-
-                                            @can('delete customer')
-                                            <form action="{{ route('customers.destroy',  Hashids::encode($customer->id)) }}" method="POST" class="d-inline-block delete-form">
-                                                @csrf @method('DELETE')
-                                                <button class="btn btn-sm btn-outline-danger" data-name = "{{ $customer->name }}"><i class="bx bx-trash"></i></button>
-                                            </form>
-                                            @endcan
-                                        </td>
-                                    </tr>
-                                    @endforeach
-                                </tbody>
+                                <tbody></tbody>
                             </table>
                         </div>
 
@@ -138,28 +96,90 @@
 
 @push('scripts')
 <script>
-    $(document).ready(function() {
-        $('#customersTable').DataTable({
-            responsive: false,
-            order: [
-                [1, 'asc']
-            ],
-            pageLength: 10,
-            language: {
-                search: "",
-                searchPlaceholder: "Search customers..."
-            },
-            columnDefs: [{
-                    targets: -1,
-                    orderable: false,
-                    searchable: false
-                },
-                {
-                    targets: [0, 1, 2],
-                    responsivePriority: 2
+$(document).ready(function() {
+    const table = $('#customers-table').DataTable({
+        processing: true,
+        serverSide: true,
+        ajax: {
+            url: '{{ route("customers.index") }}',
+            type: 'GET'
+        },
+        columns: [
+            { data: 'customerNo' },
+            { data: 'customer_avatar' },
+            { data: 'phone' },
+            { data: 'email' },
+            { data: 'branch.name' },
+            { data: 'formatted_credit_limit' },
+            { 
+                data: 'actions',
+                orderable: false,
+                searchable: false
+            }
+        ],
+        order: [[1, 'asc']], // Sort by name ascending
+        pageLength: 10,
+        responsive: true,
+        language: {
+            processing: '<div class="spinner-border text-primary" role="status"><span class="visually-hidden">Loading...</span></div>',
+            search: "Search Customers:",
+            lengthMenu: "Show _MENU_ customers per page",
+            info: "Showing _START_ to _END_ of _TOTAL_ customers",
+            infoEmpty: "Showing 0 to 0 of 0 customers",
+            infoFiltered: "(filtered from _MAX_ total customers)",
+            emptyTable: `
+                <div class="text-center text-muted py-4">
+                    <i class="bx bx-group fs-1 d-block mb-2"></i>
+                    <h6>No Customers Found</h6>
+                    <p class="mb-0">Get started by creating your first customer</p>
+                    <a href="{{ route('customers.create') }}" class="btn btn-primary btn-sm mt-2">
+                        <i class="bx bx-plus me-1"></i> Add Customer
+                    </a>
+                </div>
+            `
+        }
+    });
+
+    // Search functionality
+    $('#search-input').on('keyup', function() {
+        table.search(this.value).draw();
+    });
+
+    // Refresh table when needed
+    function refreshTable() {
+        table.ajax.reload(null, false);
+    }
+
+    // Global function to be called from other scripts
+    window.refreshCustomersTable = refreshTable;
+    
+    // Handle delete form submissions
+    $(document).on('submit', '.delete-form', function(e) {
+        e.preventDefault();
+        const form = $(this);
+        const customerName = form.find('button').data('name');
+        
+        if (!confirm(`Are you sure you want to delete customer "${customerName}"? This action cannot be undone.`)) {
+            return;
+        }
+
+        $.ajax({
+            url: form.attr('action'),
+            type: 'POST',
+            data: form.serialize(),
+            success: function(response) {
+                if (response.success) {
+                    alert('Customer deleted successfully');
+                    table.ajax.reload(); // Reload DataTable
+                } else {
+                    alert('Error: ' + response.message);
                 }
-            ]
+            },
+            error: function(xhr) {
+                alert('Error deleting customer. Please try again.');
+            }
         });
     });
+});
 </script>
 @endpush

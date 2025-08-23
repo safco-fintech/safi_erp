@@ -35,14 +35,14 @@
                             </div>
                             <div class="col-md-4 text-end">
                                 <div class="btn-group" role="group">
-                                    @can('deposit cash collateral')
+                                    @can('deposit cash deposit')
                                     <a href="{{ route('cash_deposits.deposit', Hashids::encode($cashDeposit->id)) }}"
                                         class="btn btn-success">
                                         <i class="bx bx-plus me-1"></i> Deposit
                                     </a>
                                     @endcan
 
-                                    @can('withdraw cash collateral')
+                                    @can('withdraw cash deposit')
                                     <a href="{{ route('cash_deposits.withdraw', Hashids::encode($cashDeposit->id)) }}"
                                         class="btn btn-warning">
                                         <i class="bx bx-minus me-1"></i> Withdraw
@@ -165,8 +165,8 @@
                         <div class="text-center py-5">
                             <i class="bx bx-money bx-lg text-muted mb-3"></i>
                             <h5 class="text-muted">No transactions found</h5>
-                            <p class="text-muted">No deposits or withdrawals have been made for this cash collateral yet.</p>
-                            @can('deposit cash collateral')
+                            <p class="text-muted">No deposits or withdrawals have been made for this cash deposit yet.</p>
+                                                          @can('deposit cash deposit')
                             <a href="{{ route('cash_deposits.deposit', Hashids::encode($cashDeposit->id)) }}"
                                 class="btn btn-primary">
                                 <i class="bx bx-plus me-1"></i> Make First Deposit

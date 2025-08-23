@@ -7,18 +7,18 @@
     <div class="page-content">
         <x-breadcrumbs-with-icons :links="[
             ['label' => 'Dashboard', 'url' => route('dashboard'), 'icon' => 'bx bx-home'],
-            ['label' => 'Inventory', 'url' => '#', 'icon' => 'bx bx-package'],
-            ['label' => 'Movements', 'url' => '#', 'icon' => 'bx bx-transfer']
+            ['label' => 'Inventory', 'url' => route('inventory.index'), 'icon' => 'bx bx-package'],
+            ['label' => 'Movements', 'url' => route('inventory.movements.index'), 'icon' => 'bx bx-transfer']
         ]" />
 
         <div class="d-flex align-items-center justify-content-between mb-4">
             <div>
                 <h6 class="mb-0 text-uppercase">Inventory Movements</h6>
-                <p class="mb-0 text-muted">Track all stock movements and transactions</p>
+                <p class="mb-0 text-muted">Track all stock movements, adjustments, and transactions</p>
             </div>
-            @can('create movements')
+            @can('create inventory adjustments')
             <a href="{{ route('inventory.movements.create') }}" class="btn btn-primary">
-                <i class="bx bx-plus me-1"></i>Add Movement
+                <i class="bx bx-plus me-1"></i>Create Adjustment
             </a>
             @endcan
         </div>
@@ -38,6 +38,93 @@
                 <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
             </div>
         @endif
+
+        <!-- Movement Statistics -->
+        <div class="row mb-4">
+            <div class="col-md-3 mb-3">
+                <div class="card border-success">
+                    <div class="card-body text-center">
+                        <div class="d-flex align-items-center justify-content-center mb-2">
+                            <i class="bx bx-plus-circle fs-1 text-success"></i>
+                        </div>
+                        <h4 class="mb-1" id="totalInMovements">-</h4>
+                        <p class="text-muted mb-0">Stock In</p>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-3 mb-3">
+                <div class="card border-danger">
+                    <div class="card-body text-center">
+                        <div class="d-flex align-items-center justify-content-center mb-2">
+                            <i class="bx bx-minus-circle fs-1 text-danger"></i>
+                        </div>
+                        <h4 class="mb-1" id="totalOutMovements">-</h4>
+                        <p class="text-muted mb-0">Stock Out</p>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-3 mb-3">
+                <div class="card border-warning">
+                    <div class="card-body text-center">
+                        <div class="d-flex align-items-center justify-content-center mb-2">
+                            <i class="bx bx-transfer fs-1 text-warning"></i>
+                        </div>
+                        <h4 class="mb-1" id="totalAdjustments">-</h4>
+                        <p class="text-muted mb-0">Adjustments</p>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-3 mb-3">
+                <div class="card border-info">
+                    <div class="card-body text-center">
+                        <div class="d-flex align-items-center justify-content-center mb-2">
+                            <i class="bx bx-list-ul fs-1 text-info"></i>
+                        </div>
+                        <h4 class="mb-1" id="totalMovements">-</h4>
+                        <p class="text-muted mb-0">Total Movements</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Quick Actions -->
+        <div class="row mb-4">
+            <div class="col-12">
+                <div class="card border-primary">
+                    <div class="card-header bg-primary text-white">
+                        <h6 class="mb-0">
+                            <i class="bx bx-transfer me-2"></i>Quick Actions
+                        </h6>
+                    </div>
+                    <div class="card-body">
+                        <div class="row">
+                            @can('create inventory adjustments')
+                            <div class="col-md-3 mb-2">
+                                <a href="{{ route('inventory.movements.create', ['defaultMovementType' => 'adjustment_in']) }}" class="btn btn-outline-success w-100">
+                                    <i class="bx bx-plus-circle me-1"></i>Stock In
+                                </a>
+                            </div>
+                            <div class="col-md-3 mb-2">
+                                <a href="{{ route('inventory.movements.create', ['defaultMovementType' => 'adjustment_out']) }}" class="btn btn-outline-danger w-100">
+                                    <i class="bx bx-minus-circle me-1"></i>Stock Out
+                                </a>
+                            </div>
+                            <div class="col-md-3 mb-2">
+                                <a href="{{ route('inventory.movements.create') }}" class="btn btn-outline-primary w-100">
+                                    <i class="bx bx-transfer me-1"></i>Custom Adjustment
+                                </a>
+                            </div>
+                            @endcan
+                            <div class="col-md-3 mb-2">
+                                <a href="{{ route('inventory.index') }}" class="btn btn-outline-secondary w-100">
+                                    <i class="bx bx-package me-1"></i>Back to Inventory
+                                </a>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
 
         <div class="card">
             <div class="card-body">
@@ -110,6 +197,12 @@ $(document).ready(function() {
             }
         ]
     });
+
+    // Populate statistics
+    $('#totalMovements').text('{{ $statistics['total_movements'] }}');
+    $('#totalInMovements').text('{{ $statistics['stock_in'] }}');
+    $('#totalOutMovements').text('{{ $statistics['stock_out'] }}');
+    $('#totalAdjustments').text('{{ $statistics['adjustments'] }}');
 
     // Handle delete with SweetAlert
     $(document).on('click', '.delete-movement', function(e) {

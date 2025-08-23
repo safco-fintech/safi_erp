@@ -80,22 +80,32 @@
                 </div>
             </div>
             <div class="col-12 col-lg-4">
-                <div class="card border-top border-0 border-4 border-primary">
+                <div class="card border-top border-0 border-4 border-success">
                     <div class="card-body p-5">
                         <div class="card-title d-flex align-items-center">
-                            <div><i class="bx bx-plus me-1 font-22 text-primary"></i></div>
-                            <h5 class="mb-0 text-primary">Quick Actions</h5>
+                            <div><i class="bx bx-trending-up me-1 font-22 text-success"></i></div>
+                            <h5 class="mb-0 text-success">Sales Analytics</h5>
                         </div>
                         <hr>
                         <div class="d-grid gap-2">
-                            <a href="{{ route('sales.proformas.create') }}" class="btn btn-primary">
-                                <i class="bx bx-plus me-1"></i> Create New Proforma
+                            <div class="text-center mb-3">
+                                <h4 class="text-success mb-1">{{ \App\Models\Sales\SalesInvoice::forBranch(auth()->user()->branch_id)->whereMonth('created_at', now()->month)->count() }}</h4>
+                                <small class="text-muted">Invoices This Month</small>
+                            </div>
+                            <div class="text-center mb-3">
+                                <h4 class="text-primary mb-1">{{ \App\Models\Sales\SalesOrder::forBranch(auth()->user()->branch_id)->whereMonth('created_at', now()->month)->count() }}</h4>
+                                <small class="text-muted">Orders This Month</small>
+                            </div>
+                            <div class="text-center mb-3">
+                                <h4 class="text-warning mb-1">{{ \App\Models\Sales\SalesProforma::forBranch(auth()->user()->branch_id)->whereMonth('created_at', now()->month)->count() }}</h4>
+                                <small class="text-muted">Proformas This Month</small>
+                            </div>
+                            <hr>
+                            <a href="{{ route('reports.sales') }}" class="btn btn-success">
+                                <i class="bx bx-bar-chart me-1"></i> View Sales Reports
                             </a>
-                            <a href="{{ route('sales.proformas.index') }}" class="btn btn-outline-primary">
-                                <i class="bx bx-list-ul me-1"></i> View All Proformas
-                            </a>
-                            <a href="{{ route('customers.index') }}" class="btn btn-outline-secondary">
-                                <i class="bx bx-group me-1"></i> Manage Customers
+                            <a href="{{ route('customers.index') }}" class="btn btn-outline-success">
+                                <i class="bx bx-group me-1"></i> Customer Analytics
                             </a>
                         </div>
                     </div>
@@ -204,16 +214,16 @@
                                     <div class="card-body text-center">
                                         <!-- Count Badge -->
                                         <span class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger">
-                                            <i class="bx bx-time"></i>
-                                            <span class="visually-hidden">coming soon</span>
+                                            {{ \App\Models\Sales\SalesInvoice::forBranch(auth()->user()->branch_id)->count() }}
+                                            <span class="visually-hidden">invoices count</span>
                                         </span>
                                         <div class="mb-3">
                                             <i class="bx bx-receipt fs-1 text-danger"></i>
                                         </div>
                                         <h5 class="card-title">Sales Invoice</h5>
                                         <p class="card-text">Create invoices with taxes, post to AR, and recognize revenue.</p>
-                                        <a href="#" class="btn btn-danger disabled">
-                                            <i class="bx bx-time me-1"></i> Coming Soon
+                                        <a href="{{ route('sales.invoices.index') }}" class="btn btn-danger">
+                                            <i class="bx bx-receipt me-1"></i> Manage Invoices
                                         </a>
                                     </div>
                                 </div>

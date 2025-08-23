@@ -15,6 +15,7 @@ return new class extends Migration
             $table->id();
             $table->string('name'); // Budget Name
             $table->year('year'); // Budget Year
+            $table->text('description')->nullable();
             $table->unsignedBigInteger('user_id'); // Drop existing column
             $table->unsignedBigInteger('branch_id'); // Branch ID
             $table->unsignedBigInteger('company_id'); // Company ID

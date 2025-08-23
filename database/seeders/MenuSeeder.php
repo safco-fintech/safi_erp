@@ -111,7 +111,7 @@ class MenuSeeder extends Seeder
                     ['name' => 'Sales Reports', 'route' => 'reports.sales'],
 
                     ['name' => 'Customer Reports', 'route' => 'reports.customers'],
-                    ['name' => 'Transaction Reports', 'route' => 'reports.transactions'],
+                    ['name' => 'Inventory Reports', 'route' => 'reports.inventory'],
                 ],
                 'hiddenRoutes' => [],
             ],

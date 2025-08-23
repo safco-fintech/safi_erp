@@ -25,6 +25,11 @@ class InventoryController extends Controller
             $query->forBranch(auth()->user()->branch_id);
         })->count();
 
+        // Get adjustments count
+        $adjustmentsCount = Movement::whereHas('item', function ($query) {
+            $query->forBranch(auth()->user()->branch_id);
+        })->whereIn('movement_type', ['adjustment_in', 'adjustment_out'])->count();
+
         // Get recent movements for quick overview
         $recentMovements = Movement::with(['item', 'user'])
             ->whereHas('item', function ($query) {
@@ -39,6 +44,7 @@ class InventoryController extends Controller
             'itemsCount', 
             'locationsCount',
             'movementsCount',
+            'adjustmentsCount',
             'recentMovements'
         ));
     }

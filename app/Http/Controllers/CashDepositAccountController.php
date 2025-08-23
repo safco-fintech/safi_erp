@@ -11,11 +11,45 @@ class CashDepositAccountController extends Controller
     /**
      * Display a listing of the resource.
      */
-    public function index()
+    public function index(Request $request)
     {
-        $cashDepositAccounts = CashDepositAccount::with('chartAccount')->latest()->paginate(10);
+        if ($request->ajax()) {
+            $cashDepositAccounts = CashDepositAccount::with('chartAccount')->latest();
 
-        return view('cash_deposit_accounts.index', compact('cashDepositAccounts'));
+            return datatables()->of($cashDepositAccounts)
+                ->addColumn('actions', function ($cashDepositAccount) {
+                    $actions = '';
+                    
+                    $actions .= '<a href="' . route('cash_deposit_accounts.show', $cashDepositAccount->id) . '" class="btn btn-sm btn-outline-info me-1" title="View Details">View</a>';
+                    $actions .= '<a href="' . route('cash_deposit_accounts.edit', $cashDepositAccount->id) . '" class="btn btn-sm btn-outline-warning me-1" title="Edit">Edit</a>';
+                    $actions .= '<form action="' . route('cash_deposit_accounts.destroy', $cashDepositAccount->id) . '" method="POST" class="d-inline delete-form">';
+                    $actions .= csrf_field() . method_field('DELETE');
+                    $actions .= '<button type="submit" class="btn btn-sm btn-outline-danger" title="Delete" data-name="' . $cashDepositAccount->name . '">Delete</button>';
+                    $actions .= '</form>';
+                    
+                    return $actions;
+                })
+                ->addColumn('status_badge', function ($cashDepositAccount) {
+                    if ($cashDepositAccount->is_active) {
+                        return '<span class="badge bg-success">Active</span>';
+                    } else {
+                        return '<span class="badge bg-secondary">Inactive</span>';
+                    }
+                })
+                ->addColumn('formatted_date', function ($cashDepositAccount) {
+                    return $cashDepositAccount->created_at->format('Y-m-d');
+                })
+                ->editColumn('chartAccount.account_name', function ($cashDepositAccount) {
+                    return $cashDepositAccount->chartAccount ? $cashDepositAccount->chartAccount->account_name : 'N/A';
+                })
+                ->editColumn('description', function ($cashDepositAccount) {
+                    return $cashDepositAccount->description ?? '-';
+                })
+                ->rawColumns(['actions', 'status_badge'])
+                ->make(true);
+        }
+
+        return view('cash_deposit_accounts.index');
     }
 
     /**

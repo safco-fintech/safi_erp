@@ -15,8 +15,8 @@ $isEdit = isset($movement);
 </div>
 @endif
 
-<form action="{{ $isEdit ? route('inventory.movements.update', $movement) : route('inventory.movements.store') }}"
-      method="POST">
+<form action="{{ $isEdit ? route('inventory.movements.update', $movement->hash_id) : route('inventory.movements.store') }}"
+      method="POST" id="movementForm">
     @csrf
     @if($isEdit) @method('PUT') @endif
 
@@ -29,13 +29,13 @@ $isEdit = isset($movement);
     </div>
 
     <div class="row">
-        <!-- Reference Number -->
+        <!-- Reference -->
         <div class="col-md-6 mb-3">
-            <label class="form-label">Reference Number <span class="text-danger">*</span></label>
-            <input type="text" name="reference_number" class="form-control @error('reference_number') is-invalid @enderror"
-                value="{{ old('reference_number', $movement->reference_number ?? 'MV-' . date('Ymd') . '-' . str_pad(rand(1, 9999), 4, '0', STR_PAD_LEFT)) }}" 
-                placeholder="Enter reference number" required>
-            @error('reference_number') <div class="invalid-feedback">{{ $message }}</div> @enderror
+            <label class="form-label">Reference</label>
+            <input type="text" name="reference" class="form-control @error('reference') is-invalid @enderror"
+                value="{{ old('reference', $movement->reference ?? 'MV-' . date('Ymd') . '-' . str_pad(rand(1, 9999), 4, '0', STR_PAD_LEFT)) }}" 
+                placeholder="Enter reference (optional)">
+            @error('reference') <div class="invalid-feedback">{{ $message }}</div> @enderror
         </div>
 
         <!-- Movement Date -->
@@ -46,75 +46,100 @@ $isEdit = isset($movement);
             @error('movement_date') <div class="invalid-feedback">{{ $message }}</div> @enderror
         </div>
 
-        <!-- Item -->
-        <div class="col-md-6 mb-3">
-            <label class="form-label">Item <span class="text-danger">*</span></label>
-            <select name="item_id" class="form-control @error('item_id') is-invalid @enderror" required id="itemSelect">
-                <option value="">Select Item</option>
-                @foreach($items as $item)
-                <option value="{{ $item->id }}" 
-                        data-cost="{{ $item->cost_price }}"
-                        data-unit="{{ $item->unit_of_measure }}"
-                        {{ old('item_id', $movement->item_id ?? '') == $item->id ? 'selected' : '' }}>
-                    {{ $item->code }} - {{ $item->name }}
-                </option>
-                @endforeach
-            </select>
-            @error('item_id') <div class="invalid-feedback">{{ $message }}</div> @enderror
-        </div>
-
         <!-- Movement Type -->
         <div class="col-md-6 mb-3">
             <label class="form-label">Movement Type <span class="text-danger">*</span></label>
-            <select name="type" class="form-control @error('type') is-invalid @enderror" required>
+            <select name="movement_type" class="form-control @error('movement_type') is-invalid @enderror" required id="movementTypeSelect">
                 <option value="">Select Type</option>
-                <option value="in" {{ old('type', $movement->type ?? '') == 'in' ? 'selected' : '' }}>
-                    Stock In
+                <option value="adjustment_in" {{ old('movement_type', $movement->movement_type ?? $defaultMovementType ?? '') == 'adjustment_in' ? 'selected' : '' }}>
+                    Adjustment In
                 </option>
-                <option value="out" {{ old('type', $movement->type ?? '') == 'out' ? 'selected' : '' }}>
-                    Stock Out
-                </option>
-                <option value="adjustment" {{ old('type', $movement->type ?? '') == 'adjustment' ? 'selected' : '' }}>
-                    Adjustment
+                <option value="adjustment_out" {{ old('movement_type', $movement->movement_type ?? $defaultMovementType ?? '') == 'adjustment_out' ? 'selected' : '' }}>
+                    Adjustment Out
                 </option>
             </select>
-            @error('type') <div class="invalid-feedback">{{ $message }}</div> @enderror
+            @error('movement_type') <div class="invalid-feedback">{{ $message }}</div> @enderror
+            <small class="form-text text-muted">
+                <strong>Adjustment In:</strong> Add stock for corrections and found items<br>
+                <strong>Adjustment Out:</strong> Remove stock for corrections and missing items
+            </small>
         </div>
     </div>
 
-    <!-- Quantity and Cost -->
+    <!-- Items Section -->
     <div class="row">
         <div class="col-12">
-            <h6 class="text-uppercase">Quantity and Cost</h6>
+            <h6 class="text-uppercase">Items</h6>
             <hr>
         </div>
     </div>
 
+    <div class="row mb-3">
+        <div class="col-12">
+            <button type="button" class="btn btn-primary" id="add-item">
+                <i class="bx bx-plus me-1"></i>Add Item
+            </button>
+        </div>
+        </div>
+
+    <!-- Items Table -->
+    <div class="table-responsive">
+        <table class="table table-bordered table-hover" id="itemsTable">
+            <thead class="table-light">
+                <tr>
+                    <th>Item</th>
+                    <th>Quantity</th>
+                    <th>Unit Cost</th>
+                    <th>Total Cost</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                @if($isEdit && $movement)
+                <tr data-item-id="{{ $movement->item_id }}">
+                    <td>
+                        <input type="hidden" name="items[0][item_id]" value="{{ $movement->item_id }}">
+                        <input type="hidden" name="items[0][item_name]" value="{{ $movement->item->name }}">
+                        <input type="hidden" name="items[0][item_code]" value="{{ $movement->item->code }}">
+                        <strong>{{ $movement->item->name }}</strong><br>
+                        <small class="text-muted">{{ $movement->item->code }}</small>
+                    </td>
+                    <td>
+                        <input type="number" step="0.01" name="items[0][quantity]" class="form-control form-control-sm quantity-input" 
+                               value="{{ $movement->quantity }}" required>
+                    </td>
+                    <td>
+                        <input type="number" step="0.01" name="items[0][unit_cost]" class="form-control form-control-sm unit-cost-input" 
+                               value="{{ $movement->unit_cost }}" required>
+                    </td>
+                    <td>
+                        <span class="total-cost-display">{{ number_format($movement->total_cost, 2) }}</span>
+                        <input type="hidden" name="items[0][total_cost]" value="{{ $movement->total_cost }}">
+                    </td>
+                    <td>
+                        <button type="button" class="btn btn-sm btn-danger remove-item">
+                            <i class="bx bx-trash"></i>
+                        </button>
+                    </td>
+                </tr>
+                @endif
+            </tbody>
+        </table>
+        </div>
+
+    <!-- Summary -->
     <div class="row">
-        <!-- Quantity -->
-        <div class="col-md-4 mb-3">
-            <label class="form-label">Quantity <span class="text-danger">*</span></label>
-            <div class="input-group">
-                <input type="number" step="0.01" name="quantity" class="form-control @error('quantity') is-invalid @enderror"
-                    value="{{ old('quantity', $movement->quantity ?? '') }}" placeholder="0.00" required id="quantityInput">
-                <span class="input-group-text" id="unitDisplay">Unit</span>
-            </div>
-            @error('quantity') <div class="invalid-feedback">{{ $message }}</div> @enderror
-        </div>
-
-        <!-- Unit Cost -->
-        <div class="col-md-4 mb-3">
-            <label class="form-label">Unit Cost <span class="text-danger">*</span></label>
-            <input type="number" step="0.01" name="unit_cost" class="form-control @error('unit_cost') is-invalid @enderror"
-                value="{{ old('unit_cost', $movement->unit_cost ?? '') }}" placeholder="0.00" required id="unitCostInput">
-            @error('unit_cost') <div class="invalid-feedback">{{ $message }}</div> @enderror
-        </div>
-
-        <!-- Total Cost (calculated) -->
-        <div class="col-md-4 mb-3">
-            <label class="form-label">Total Cost</label>
-            <input type="number" step="0.01" name="total_cost" class="form-control" 
-                value="{{ old('total_cost', $movement->total_cost ?? '') }}" readonly id="totalCostInput">
+        <div class="col-md-6 offset-md-6">
+            <table class="table table-borderless">
+                <tr>
+                    <td><strong>Total Items:</strong></td>
+                    <td class="text-end"><span id="total-items">0</span></td>
+                </tr>
+                <tr>
+                    <td><strong>Total Value:</strong></td>
+                    <td class="text-end"><span id="total-value">0.00</span></td>
+                </tr>
+            </table>
         </div>
     </div>
 
@@ -131,7 +156,7 @@ $isEdit = isset($movement);
         <div class="col-md-12 mb-3">
             <label class="form-label">Reason <span class="text-danger">*</span></label>
             <textarea name="reason" class="form-control @error('reason') is-invalid @enderror"
-                      rows="3" placeholder="Enter reason for this movement" required>{{ old('reason', $movement->reason ?? '') }}</textarea>
+                      rows="3" placeholder="Enter reason for this adjustment" required>{{ old('reason', $movement->reason ?? '') }}</textarea>
             @error('reason') <div class="invalid-feedback">{{ $message }}</div> @enderror
         </div>
 
@@ -156,51 +181,248 @@ $isEdit = isset($movement);
     </div>
 </form>
 
+<!-- Add Item Modal -->
+<div class="modal fade" id="itemModal" tabindex="-1" aria-labelledby="itemModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Add Item</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="mb-3">
+                    <label for="modal_item_id" class="form-label">Select Item</label>
+                    <select class="form-select select2-modal" id="modal_item_id">
+                        <option value="">Choose an item...</option>
+                        @foreach($items as $item)
+                            <option value="{{ $item->id }}" 
+                                    data-name="{{ $item->name }}" 
+                                    data-code="{{ $item->code }}"
+                                    data-cost="{{ $item->cost_price }}"
+                                    data-stock="{{ $item->current_stock }}"
+                                    data-unit="{{ $item->unit_of_measure }}">
+                                {{ $item->name }} ({{ $item->code }}) - Stock: {{ $item->current_stock }}
+                            </option>
+                        @endforeach
+                    </select>
+                </div>
+                <div class="row">
+                    <div class="col-md-6">
+                        <div class="mb-3">
+                            <label for="modal_quantity" class="form-label">Quantity</label>
+                            <div class="input-group">
+                                <input type="number" class="form-control" id="modal_quantity" value="1" step="0.01" min="0.01">
+                                <span class="input-group-text" id="modal_unit_display">Unit</span>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="mb-3">
+                            <label for="modal_unit_cost" class="form-label">Unit Cost</label>
+                            <input type="number" class="form-control" id="modal_unit_cost" step="0.01" min="0">
+                        </div>
+                    </div>
+                </div>
+                <div class="row">
+                    <div class="col-md-12">
+                        <div class="mb-3">
+                            <label class="form-label">Total Cost Preview</label>
+                            <div class="form-control-plaintext border rounded p-2 bg-light">
+                                <strong id="modal_total_preview">0.00</strong>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                <button type="button" class="btn btn-primary" id="add-item-to-table">Add Item</button>
+            </div>
+        </div>
+    </div>
+</div>
+
 @push('scripts')
 <script>
-document.addEventListener('DOMContentLoaded', function() {
-    const itemSelect = document.getElementById('itemSelect');
-    const quantityInput = document.getElementById('quantityInput');
-    const unitCostInput = document.getElementById('unitCostInput');
-    const totalCostInput = document.getElementById('totalCostInput');
-    const unitDisplay = document.getElementById('unitDisplay');
+$(document).ready(function() {
+    let itemCounter = {{ $isEdit ? 1 : 0 }};
 
-    // Update unit display and cost when item changes
-    itemSelect.addEventListener('change', function() {
-        const selectedOption = this.options[this.selectedIndex];
-        if (selectedOption.value) {
-            const unit = selectedOption.dataset.unit;
-            const cost = selectedOption.dataset.cost;
-            
-            unitDisplay.textContent = unit;
-            unitCostInput.value = cost;
-            calculateTotal();
-        } else {
-            unitDisplay.textContent = 'Unit';
-            unitCostInput.value = '';
-            totalCostInput.value = '';
+    // Initialize Select2 for modal
+    $('.select2-modal').select2({
+        placeholder: 'Search for an item...',
+        allowClear: true,
+        width: '100%',
+        theme: 'bootstrap-5',
+        dropdownParent: $('#itemModal'),
+        minimumInputLength: 0,
+        templateResult: formatItemOption,
+        templateSelection: formatItemSelection
+    });
+
+    // Format item options in dropdown
+    function formatItemOption(item) {
+        if (!item.id) {
+            return item.text;
+        }
+        
+        const $item = $(item.element);
+        const stock = $item.data('stock');
+        const code = $item.data('code');
+        const cost = $item.data('cost');
+        
+        return $(`
+            <div>
+                <strong>${item.text.split(' (')[0]}</strong>
+                <br>
+                <small class="text-muted">Code: ${code} | Cost: ${cost} | Stock: ${stock}</small>
+            </div>
+        `);
+    }
+
+    // Format selected item
+    function formatItemSelection(item) {
+        return item.text;
+    }
+
+    // Add Item Button
+    $('#add-item').click(function() {
+        $('#itemModal').modal('show');
+        resetItemModal();
+    });
+
+    // Item selection change in modal
+    $('#modal_item_id').change(function() {
+        const selectedOption = $(this).find(':selected');
+        const cost = selectedOption.data('cost');
+        const unit = selectedOption.data('unit');
+        
+        $('#modal_unit_cost').val(cost || 0);
+        $('#modal_unit_display').text(unit || 'Unit');
+        calculateModalTotal();
+    });
+
+    // Modal calculations
+    $('#modal_quantity, #modal_unit_cost').on('input', function() {
+        calculateModalTotal();
+    });
+
+    function calculateModalTotal() {
+        const quantity = parseFloat($('#modal_quantity').val()) || 0;
+        const unitCost = parseFloat($('#modal_unit_cost').val()) || 0;
+        const total = quantity * unitCost;
+        
+        $('#modal_total_preview').text(total.toFixed(2));
+    }
+
+    function resetItemModal() {
+        $('#modal_item_id').val('').trigger('change');
+        $('#modal_quantity').val(1);
+        $('#modal_unit_cost').val(0);
+        $('#modal_unit_display').text('Unit');
+        $('#modal_total_preview').text('0.00');
+    }
+
+    // Add item to table
+    $('#add-item-to-table').click(function() {
+        const itemId = $('#modal_item_id').val();
+        const itemName = $('#modal_item_id option:selected').data('name');
+        const itemCode = $('#modal_item_id option:selected').data('code');
+        const quantity = parseFloat($('#modal_quantity').val()) || 0;
+        const unitCost = parseFloat($('#modal_unit_cost').val()) || 0;
+
+        if (!itemId || quantity <= 0) {
+            Swal.fire('Error', 'Please select an item and enter a valid quantity', 'error');
+            return;
+        }
+
+        // Check if item already exists
+        if ($(`tr[data-item-id="${itemId}"]`).length > 0) {
+            Swal.fire('Error', 'This item is already added. Please edit the existing entry.', 'error');
+            return;
+        }
+
+        const totalCost = quantity * unitCost;
+
+        const newRow = `
+            <tr data-item-id="${itemId}">
+                <td>
+                    <input type="hidden" name="items[${itemCounter}][item_id]" value="${itemId}">
+                    <input type="hidden" name="items[${itemCounter}][item_name]" value="${itemName}">
+                    <input type="hidden" name="items[${itemCounter}][item_code]" value="${itemCode}">
+                    <strong>${itemName}</strong><br>
+                    <small class="text-muted">${itemCode}</small>
+                </td>
+                <td>
+                    <input type="number" step="0.01" name="items[${itemCounter}][quantity]" class="form-control form-control-sm quantity-input" 
+                           value="${quantity}" required>
+                </td>
+                <td>
+                    <input type="number" step="0.01" name="items[${itemCounter}][unit_cost]" class="form-control form-control-sm unit-cost-input" 
+                           value="${unitCost}" required>
+                </td>
+                <td>
+                    <span class="total-cost-display">${totalCost.toFixed(2)}</span>
+                    <input type="hidden" name="items[${itemCounter}][total_cost]" value="${totalCost}">
+                </td>
+                <td>
+                    <button type="button" class="btn btn-sm btn-danger remove-item">
+                        <i class="bx bx-trash"></i>
+                    </button>
+                </td>
+            </tr>
+        `;
+
+        $('#itemsTable tbody').append(newRow);
+        itemCounter++;
+        
+        updateSummary();
+        $('#itemModal').modal('hide');
+    });
+
+    // Remove item
+    $(document).on('click', '.remove-item', function() {
+        $(this).closest('tr').remove();
+        updateSummary();
+    });
+
+    // Update totals when quantity or unit cost changes
+    $(document).on('input', '.quantity-input, .unit-cost-input', function() {
+        const row = $(this).closest('tr');
+        const quantity = parseFloat(row.find('.quantity-input').val()) || 0;
+        const unitCost = parseFloat(row.find('.unit-cost-input').val()) || 0;
+        const totalCost = quantity * unitCost;
+        
+        row.find('.total-cost-display').text(totalCost.toFixed(2));
+        row.find('input[name*="[total_cost]"]').val(totalCost);
+        
+        updateSummary();
+    });
+
+    function updateSummary() {
+        const totalItems = $('#itemsTable tbody tr').length;
+        let totalValue = 0;
+        
+        $('#itemsTable tbody tr').each(function() {
+            const totalCost = parseFloat($(this).find('input[name*="[total_cost]"]').val()) || 0;
+            totalValue += totalCost;
+        });
+        
+        $('#total-items').text(totalItems);
+        $('#total-value').text(totalValue.toFixed(2));
+    }
+
+    // Form validation
+    $('#movementForm').on('submit', function(e) {
+        const totalItems = $('#itemsTable tbody tr').length;
+        if (totalItems === 0) {
+            e.preventDefault();
+            Swal.fire('Error', 'Please add at least one item to the movement.', 'error');
+            return false;
         }
     });
 
-    // Calculate total when quantity or unit cost changes
-    quantityInput.addEventListener('input', calculateTotal);
-    unitCostInput.addEventListener('input', calculateTotal);
-
-    function calculateTotal() {
-        const quantity = parseFloat(quantityInput.value) || 0;
-        const unitCost = parseFloat(unitCostInput.value) || 0;
-        const total = quantity * unitCost;
-        
-        totalCostInput.value = total.toFixed(2);
-    }
-
-    // Initialize if editing
-    @if($isEdit ?? false)
-    const selectedOption = itemSelect.options[itemSelect.selectedIndex];
-    if (selectedOption.value) {
-        unitDisplay.textContent = selectedOption.dataset.unit;
-    }
-    @endif
+    // Initialize summary
+    updateSummary();
 });
 </script>
 @endpush

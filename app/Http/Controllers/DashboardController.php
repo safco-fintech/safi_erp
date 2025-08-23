@@ -69,8 +69,6 @@ class DashboardController extends Controller
         ')
         ->first();
 
-        $penaltyBalance = 0; // Removed loan penalty service
-        info('penaltyBalance'.$penaltyBalance);
         
         // Get previous year comparative data
         $previousYearData = $this->getPreviousYearData();
@@ -82,7 +80,6 @@ class DashboardController extends Controller
             'recentPayments', 
             'recentReceipts',
             'bankReconciliationStats',
-            'penaltyBalance',
             'previousYearData'
         ));
     }

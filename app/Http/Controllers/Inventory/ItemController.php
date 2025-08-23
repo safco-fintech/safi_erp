@@ -3,12 +3,20 @@
 namespace App\Http\Controllers\Inventory;
 
 use App\Http\Controllers\Controller;
+use App\Helpers\HashIdHelper;
 use App\Models\Inventory\Item;
 use App\Models\Inventory\Category;
+use App\Models\Inventory\Movement;
 use App\Models\InventoryLocation;
 use App\Models\ChartAccount;
+use App\Models\GlTransaction;
+use App\Models\AccountClass;
+use App\Models\AccountClassGroup;
+use App\Services\InventoryCostService;
+use App\Models\InventoryCostLayer;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Yajra\DataTables\Facades\DataTables;
 
@@ -55,26 +63,71 @@ class ItemController extends Controller
         $categories = Category::where('branch_id', Auth::user()->branch_id)->get();
         $locations = InventoryLocation::where('branch_id', Auth::user()->branch_id)->get();
         
-        // Get accounts for dropdowns based on account classes (no company filtering)
-        $inventoryAccounts = ChartAccount::whereHas('accountClassGroup.accountClass', function ($query) {
+        // Get accounts for dropdowns based on account classes with company filtering
+        $companyId = Auth::user()->company_id;
+        
+        $inventoryAccounts = ChartAccount::whereHas('accountClassGroup', function ($query) use ($companyId) {
+            $query->where('company_id', $companyId);
+        })->whereHas('accountClassGroup.accountClass', function ($query) {
             $query->where('name', 'Assets');
         })->get();
 
-        $salesAccounts = ChartAccount::whereHas('accountClassGroup.accountClass', function ($query) {
+        $salesAccounts = ChartAccount::whereHas('accountClassGroup', function ($query) use ($companyId) {
+            $query->where('company_id', $companyId);
+        })->whereHas('accountClassGroup.accountClass', function ($query) {
             $query->whereIn('name', ['Revenue', 'Income']);
         })->get();
 
-        $costAccounts = ChartAccount::whereHas('accountClassGroup.accountClass', function ($query) {
+        $costAccounts = ChartAccount::whereHas('accountClassGroup', function ($query) use ($companyId) {
+            $query->where('company_id', $companyId);
+        })->whereHas('accountClassGroup.accountClass', function ($query) {
             $query->where('name', 'Expenses');
         })->get();
 
-        return view('inventory.items.create', compact('categories', 'locations', 'inventoryAccounts', 'salesAccounts', 'costAccounts'));
+        $vatAccounts = ChartAccount::whereHas('accountClassGroup', function ($query) use ($companyId) {
+            $query->where('company_id', $companyId);
+        })->whereHas('accountClassGroup.accountClass', function ($query) {
+            $query->whereIn('name', ['Liabilities']);
+        })->get();
+
+        $withholdingTaxAccounts = ChartAccount::whereHas('accountClassGroup', function ($query) use ($companyId) {
+            $query->where('company_id', $companyId);
+        })->whereHas('accountClassGroup.accountClass', function ($query) {
+            $query->whereIn('name', ['Liabilities']);
+        })->get();
+
+        $discountAccounts = ChartAccount::whereHas('accountClassGroup', function ($query) use ($companyId) {
+            $query->where('company_id', $companyId);
+        })->whereHas('accountClassGroup.accountClass', function ($query) {
+            $query->whereIn('name', ['Expenses']);
+        })->get();
+
+        $withholdingTaxExpenseAccounts = ChartAccount::whereHas('accountClassGroup', function ($query) use ($companyId) {
+            $query->where('company_id', $companyId);
+        })->whereHas('accountClassGroup.accountClass', function ($query) {
+            $query->whereIn('name', ['Expenses']);
+        })->get();
+
+        $purchasePayableAccounts = ChartAccount::whereHas('accountClassGroup', function ($query) use ($companyId) {
+            $query->where('company_id', $companyId);
+        })->whereHas('accountClassGroup.accountClass', function ($query) {
+            $query->whereIn('name', ['Liabilities']);
+        })->get();
+
+        $discountIncomeAccounts = ChartAccount::whereHas('accountClassGroup', function ($query) use ($companyId) {
+            $query->where('company_id', $companyId);
+        })->whereHas('accountClassGroup.accountClass', function ($query) {
+            $query->whereIn('name', ['Revenue', 'Income']);
+        })->get();
+
+        return view('inventory.items.create', compact('categories', 'locations', 'inventoryAccounts', 'salesAccounts', 'costAccounts', 'vatAccounts', 'withholdingTaxAccounts', 'withholdingTaxExpenseAccounts', 'purchasePayableAccounts', 'discountAccounts', 'discountIncomeAccounts'));
     }
 
     public function store(Request $request)
     {
         $this->authorize('create', Item::class);
-                $request->validate([
+        
+        $request->validate([
             'name' => 'required|string|max:255',
             'code' => 'required|string|max:255|unique:inventory_items,code',
             'description' => 'nullable|string',
@@ -90,72 +143,220 @@ class ItemController extends Controller
             'inventory_account_id' => 'nullable|exists:chart_accounts,id',
             'sales_account_id' => 'required|exists:chart_accounts,id',
             'cost_account_id' => 'nullable|exists:chart_accounts,id',
+            'vat_account_id' => 'nullable|exists:chart_accounts,id',
+            'withholding_tax_account_id' => 'nullable|exists:chart_accounts,id',
+            'discount_account_id' => 'nullable|exists:chart_accounts,id',
             'is_active' => 'nullable|boolean',
             'track_stock' => 'nullable|boolean',
+            'withholding_tax_expense_account_id' => 'nullable|exists:chart_accounts,id',
+            'purchase_payable_account_id' => 'nullable|exists:chart_accounts,id',
+            'discount_income_account_id' => 'nullable|exists:chart_accounts,id',
+            'is_withholding_receivable' => 'nullable|boolean',
+            'has_opening_balance' => 'nullable|boolean',
+            'opening_balance_quantity' => 'nullable|numeric|min:0',
+            'opening_balance_value' => 'nullable|numeric|min:0',
         ]);
 
-        $item = Item::create([
-            'branch_id' => Auth::user()->branch_id,
-            'name' => $request->name,
-            'code' => $request->code,
-            'description' => $request->description,
-            'category_id' => $request->category_id,
-            'location_id' => $request->location_id,
-            'item_type' => $request->item_type,
-            'unit_of_measure' => $request->unit_of_measure,
-            'cost_price' => $request->cost_price,
-            'selling_price' => $request->selling_price,
-            'minimum_stock' => $request->minimum_stock,
-            'maximum_stock' => $request->maximum_stock,
-            'reorder_level' => $request->reorder_level,
-            'current_stock' => 0,
-            'inventory_account_id' => $request->inventory_account_id,
-            'sales_account_id' => $request->sales_account_id,
-            'cost_account_id' => $request->cost_account_id,
-            'is_active' => $request->boolean('is_active', true),
-            'track_stock' => $request->boolean('track_stock', true),
-        ]);
+        // Validate opening balance fields if has_opening_balance is checked
+        if ($request->boolean('has_opening_balance')) {
+            $request->validate([
+                'opening_balance_quantity' => 'required|numeric|min:0',
+                'cost_price' => 'required|numeric|min:0',
+                'inventory_account_id' => 'required|exists:chart_accounts,id',
+            ], [
+                'opening_balance_quantity.required' => 'Opening balance quantity is required when opening balance is enabled.',
+                'cost_price.required' => 'Cost price is required when opening balance is enabled.',
+                'inventory_account_id.required' => 'Inventory account is required when opening balance is enabled.',
+            ]);
+        }
 
-        return redirect()->route('inventory.items.index')
-            ->with('success', 'Inventory item created successfully.');
+        try {
+            DB::beginTransaction();
+
+            // Calculate initial stock based on opening balance
+            $initialStock = 0;
+            if ($request->boolean('has_opening_balance')) {
+                $initialStock = $request->opening_balance_quantity;
+            }
+
+            // Calculate opening balance value automatically
+            $openingBalanceValue = 0;
+            if ($request->boolean('has_opening_balance') && $request->opening_balance_quantity > 0) {
+                $openingBalanceValue = $request->opening_balance_quantity * $request->cost_price;
+            }
+
+            $item = Item::create([
+                'branch_id' => Auth::user()->branch_id,
+                'name' => $request->name,
+                'code' => $request->code,
+                'description' => $request->description,
+                'category_id' => $request->category_id,
+                'location_id' => $request->location_id,
+                'item_type' => $request->item_type,
+                'unit_of_measure' => $request->unit_of_measure,
+                'cost_price' => $request->cost_price,
+                'selling_price' => $request->selling_price,
+                'minimum_stock' => $request->minimum_stock,
+                'maximum_stock' => $request->maximum_stock,
+                'reorder_level' => $request->reorder_level,
+                'current_stock' => $initialStock,
+                'inventory_account_id' => $request->inventory_account_id,
+                'sales_account_id' => $request->sales_account_id,
+                'cost_account_id' => $request->cost_account_id,
+                'vat_account_id' => $request->vat_account_id,
+                'withholding_tax_account_id' => $request->withholding_tax_account_id,
+                'withholding_tax_expense_account_id' => $request->withholding_tax_expense_account_id,
+                'purchase_payable_account_id' => $request->purchase_payable_account_id,
+                'discount_account_id' => $request->discount_account_id,
+                'discount_income_account_id' => $request->discount_income_account_id,
+                'is_withholding_receivable' => $request->boolean('is_withholding_receivable', false),
+                'is_active' => $request->boolean('is_active', true),
+                'track_stock' => $request->boolean('track_stock', true),
+                'has_opening_balance' => $request->boolean('has_opening_balance', false),
+                'opening_balance_quantity' => $request->opening_balance_quantity ?? 0,
+                'opening_balance_value' => $openingBalanceValue,
+            ]);
+
+            // Create opening balance GL transactions if enabled
+            if ($request->boolean('has_opening_balance') && $request->opening_balance_quantity > 0) {
+                $this->createOpeningBalanceTransactions($item, $request->opening_balance_quantity, $openingBalanceValue);
+            }
+
+            // Create inventory movement for opening balance
+            if ($request->boolean('has_opening_balance') && $request->opening_balance_quantity > 0) {
+                $this->createOpeningBalanceMovement($item, $request->opening_balance_quantity);
+            }
+
+            DB::commit();
+
+            return redirect()->route('inventory.items.index')
+                ->with('success', 'Inventory item created successfully.');
+
+        } catch (\Exception $e) {
+            DB::rollBack();
+            return redirect()->back()
+                ->with('error', 'Failed to create inventory item: ' . $e->getMessage())
+                ->withInput();
+        }
     }
 
-    public function show(Item $item)
+    public function show($encodedId)
     {
+        $itemId = HashIdHelper::decode($encodedId);
+        
+        if (!$itemId) {
+            return redirect()->route('inventory.items.index')
+                ->with('error', 'Invalid item ID');
+        }
+
+        $item = Item::findOrFail($itemId);
         $this->authorize('view', $item);
         
-        $item->load(['category', 'inventoryAccount', 'salesAccount', 'costAccount', 'movements' => function($query) {
+        $item->load(['category', 'inventoryAccount', 'salesAccount', 'costAccount', 'vatAccount', 'withholdingTaxAccount', 'withholdingTaxExpenseAccount', 'purchasePayableAccount', 'discountAccount', 'discountIncomeAccount', 'movements' => function($query) {
             $query->latest()->limit(10);
         }]);
 
-        return view('inventory.items.show', compact('item'));
+        // Get cost layer information
+        $costService = new InventoryCostService();
+        $inventoryValue = $costService->getInventoryValue($item->id);
+        
+        // Get recent cost layers for display
+        $costLayers = InventoryCostLayer::where('item_id', $item->id)
+            ->where('remaining_quantity', '>', 0)
+            ->where('is_consumed', false)
+            ->orderBy('transaction_date')
+            ->orderBy('id')
+            ->limit(10)
+            ->get();
+
+        return view('inventory.items.show', compact('item', 'inventoryValue', 'costLayers'));
     }
 
-    public function edit(Item $item)
+    public function edit($encodedId)
     {
+        $itemId = HashIdHelper::decode($encodedId);
+        
+        if (!$itemId) {
+            return redirect()->route('inventory.items.index')
+                ->with('error', 'Invalid item ID');
+        }
+
+        $item = Item::findOrFail($itemId);
         $this->authorize('update', $item);
         
         $categories = Category::where('branch_id', Auth::user()->branch_id)->get();
         $locations = InventoryLocation::where('branch_id', Auth::user()->branch_id)->get();
         
-        // Get accounts for dropdowns based on account classes (no company filtering)
-        $inventoryAccounts = ChartAccount::whereHas('accountClassGroup.accountClass', function ($query) {
+        // Get accounts for dropdowns based on account classes with company filtering
+        $companyId = Auth::user()->company_id;
+        
+        $inventoryAccounts = ChartAccount::whereHas('accountClassGroup', function ($query) use ($companyId) {
+            $query->where('company_id', $companyId);
+        })->whereHas('accountClassGroup.accountClass', function ($query) {
             $query->where('name', 'Assets');
         })->get();
 
-        $salesAccounts = ChartAccount::whereHas('accountClassGroup.accountClass', function ($query) {
+        $salesAccounts = ChartAccount::whereHas('accountClassGroup', function ($query) use ($companyId) {
+            $query->where('company_id', $companyId);
+        })->whereHas('accountClassGroup.accountClass', function ($query) {
             $query->whereIn('name', ['Revenue', 'Income']);
         })->get();
 
-        $costAccounts = ChartAccount::whereHas('accountClassGroup.accountClass', function ($query) {
+        $costAccounts = ChartAccount::whereHas('accountClassGroup', function ($query) use ($companyId) {
+            $query->where('company_id', $companyId);
+        })->whereHas('accountClassGroup.accountClass', function ($query) {
             $query->where('name', 'Expenses');
         })->get();
 
-        return view('inventory.items.edit', compact('item', 'categories', 'locations', 'inventoryAccounts', 'salesAccounts', 'costAccounts'));
+        $vatAccounts = ChartAccount::whereHas('accountClassGroup', function ($query) use ($companyId) {
+            $query->where('company_id', $companyId);
+        })->whereHas('accountClassGroup.accountClass', function ($query) {
+            $query->whereIn('name', ['Liabilities']);
+        })->get();
+
+        $withholdingTaxAccounts = ChartAccount::whereHas('accountClassGroup', function ($query) use ($companyId) {
+            $query->where('company_id', $companyId);
+        })->whereHas('accountClassGroup.accountClass', function ($query) {
+            $query->whereIn('name', ['Liabilities']);
+        })->get();
+
+        $discountAccounts = ChartAccount::whereHas('accountClassGroup', function ($query) use ($companyId) {
+            $query->where('company_id', $companyId);
+        })->whereHas('accountClassGroup.accountClass', function ($query) {
+            $query->whereIn('name', ['Expenses']);
+        })->get();
+
+        $withholdingTaxExpenseAccounts = ChartAccount::whereHas('accountClassGroup', function ($query) use ($companyId) {
+            $query->where('company_id', $companyId);
+        })->whereHas('accountClassGroup.accountClass', function ($query) {
+            $query->whereIn('name', ['Expenses']);
+        })->get();
+
+        $purchasePayableAccounts = ChartAccount::whereHas('accountClassGroup', function ($query) use ($companyId) {
+            $query->where('company_id', $companyId);
+        })->whereHas('accountClassGroup.accountClass', function ($query) {
+            $query->whereIn('name', ['Liabilities']);
+        })->get();
+
+        $discountIncomeAccounts = ChartAccount::whereHas('accountClassGroup', function ($query) use ($companyId) {
+            $query->where('company_id', $companyId);
+        })->whereHas('accountClassGroup.accountClass', function ($query) {
+            $query->whereIn('name', ['Revenue', 'Income']);
+        })->get();
+
+        return view('inventory.items.edit', compact('item', 'categories', 'locations', 'inventoryAccounts', 'salesAccounts', 'costAccounts', 'vatAccounts', 'withholdingTaxAccounts', 'withholdingTaxExpenseAccounts', 'purchasePayableAccounts', 'discountAccounts', 'discountIncomeAccounts'));
     }
 
-    public function update(Request $request, Item $item)
+    public function update(Request $request, $encodedId)
     {
+        $itemId = HashIdHelper::decode($encodedId);
+        
+        if (!$itemId) {
+            return redirect()->route('inventory.items.index')
+                ->with('error', 'Invalid item ID');
+        }
+
+        $item = Item::findOrFail($itemId);
         $this->authorize('update', $item);
         
         $request->validate([
@@ -174,36 +375,108 @@ class ItemController extends Controller
             'inventory_account_id' => 'nullable|exists:chart_accounts,id',
             'sales_account_id' => 'required|exists:chart_accounts,id',
             'cost_account_id' => 'nullable|exists:chart_accounts,id',
+            'vat_account_id' => 'nullable|exists:chart_accounts,id',
+            'withholding_tax_account_id' => 'nullable|exists:chart_accounts,id',
+            'discount_account_id' => 'nullable|exists:chart_accounts,id',
             'is_active' => 'nullable|boolean',
             'track_stock' => 'nullable|boolean',
+            'withholding_tax_expense_account_id' => 'nullable|exists:chart_accounts,id',
+            'purchase_payable_account_id' => 'nullable|exists:chart_accounts,id',
+            'discount_income_account_id' => 'nullable|exists:chart_accounts,id',
+            'is_withholding_receivable' => 'nullable|boolean',
+            'has_opening_balance' => 'nullable|boolean',
+            'opening_balance_quantity' => 'nullable|numeric|min:0',
         ]);
 
-        $item->update([
-            'name' => $request->name,
-            'code' => $request->code,
-            'description' => $request->description,
-            'category_id' => $request->category_id,
-            'location_id' => $request->location_id,
-            'item_type' => $request->item_type,
-            'unit_of_measure' => $request->unit_of_measure,
-            'cost_price' => $request->cost_price,
-            'selling_price' => $request->selling_price,
-            'minimum_stock' => $request->minimum_stock,
-            'maximum_stock' => $request->maximum_stock,
-            'reorder_level' => $request->reorder_level,
-            'inventory_account_id' => $request->inventory_account_id,
-            'sales_account_id' => $request->sales_account_id,
-            'cost_account_id' => $request->cost_account_id,
-            'is_active' => $request->boolean('is_active', true),
-            'track_stock' => $request->boolean('track_stock', true),
-        ]);
+        // Validate opening balance fields if has_opening_balance is checked
+        if ($request->boolean('has_opening_balance')) {
+            $request->validate([
+                'opening_balance_quantity' => 'required|numeric|min:0',
+                'cost_price' => 'required|numeric|min:0',
+                'inventory_account_id' => 'required|exists:chart_accounts,id',
+            ], [
+                'opening_balance_quantity.required' => 'Opening balance quantity is required when opening balance is enabled.',
+                'cost_price.required' => 'Cost price is required when opening balance is enabled.',
+                'inventory_account_id.required' => 'Inventory account is required when opening balance is enabled.',
+            ]);
+        }
 
-        return redirect()->route('inventory.items.index')
-            ->with('success', 'Inventory item updated successfully.');
+        try {
+            DB::beginTransaction();
+
+            // Calculate opening balance value automatically
+            $openingBalanceValue = 0;
+            if ($request->boolean('has_opening_balance') && $request->opening_balance_quantity > 0) {
+                $openingBalanceValue = $request->opening_balance_quantity * $request->cost_price;
+            }
+
+            // Check if opening balance is being added for the first time
+            $isAddingOpeningBalance = $request->boolean('has_opening_balance') && 
+                                    !$item->has_opening_balance && 
+                                    $request->opening_balance_quantity > 0;
+
+            $item->update([
+                'name' => $request->name,
+                'code' => $request->code,
+                'description' => $request->description,
+                'category_id' => $request->category_id,
+                'location_id' => $request->location_id,
+                'item_type' => $request->item_type,
+                'unit_of_measure' => $request->unit_of_measure,
+                'cost_price' => $request->cost_price,
+                'selling_price' => $request->selling_price,
+                'minimum_stock' => $request->minimum_stock,
+                'maximum_stock' => $request->maximum_stock,
+                'reorder_level' => $request->reorder_level,
+                'inventory_account_id' => $request->inventory_account_id,
+                'sales_account_id' => $request->sales_account_id,
+                'cost_account_id' => $request->cost_account_id,
+                'vat_account_id' => $request->vat_account_id,
+                'withholding_tax_account_id' => $request->withholding_tax_account_id,
+                'withholding_tax_expense_account_id' => $request->withholding_tax_expense_account_id,
+                'purchase_payable_account_id' => $request->purchase_payable_account_id,
+                'discount_account_id' => $request->discount_account_id,
+                'discount_income_account_id' => $request->discount_income_account_id,
+                'is_withholding_receivable' => $request->boolean('is_withholding_receivable', false),
+                'is_active' => $request->boolean('is_active', true),
+                'track_stock' => $request->boolean('track_stock', true),
+                'has_opening_balance' => $request->boolean('has_opening_balance', false),
+                'opening_balance_quantity' => $request->opening_balance_quantity ?? 0,
+                'opening_balance_value' => $openingBalanceValue,
+            ]);
+
+            // Create opening balance GL transactions and movements if being added for the first time
+            if ($isAddingOpeningBalance) {
+                $this->createOpeningBalanceTransactions($item, $request->opening_balance_quantity, $openingBalanceValue);
+                $this->createOpeningBalanceMovement($item, $request->opening_balance_quantity);
+                
+                // Update current stock to include opening balance
+                $item->update(['current_stock' => $request->opening_balance_quantity]);
+            }
+
+            DB::commit();
+
+            return redirect()->route('inventory.items.index')
+                ->with('success', 'Inventory item updated successfully.');
+
+        } catch (\Exception $e) {
+            DB::rollBack();
+            return redirect()->back()
+                ->with('error', 'Failed to update inventory item: ' . $e->getMessage())
+                ->withInput();
+        }
     }
 
-    public function destroy(Item $item)
+    public function destroy($encodedId)
     {
+        $itemId = HashIdHelper::decode($encodedId);
+        
+        if (!$itemId) {
+            return redirect()->route('inventory.items.index')
+                ->with('error', 'Invalid item ID');
+        }
+
+        $item = Item::findOrFail($itemId);
         $this->authorize('delete', $item);
         
         // Check if item has any stock movements
@@ -381,13 +654,21 @@ class ItemController extends Controller
         $inventoryAccountId = \App\Models\SystemSetting::where('key', 'inventory_default_inventory_account')->value('value');
         $salesAccountId = \App\Models\SystemSetting::where('key', 'inventory_default_sales_account')->value('value');
         $costAccountId = \App\Models\SystemSetting::where('key', 'inventory_default_cost_account')->value('value');
+        $vatAccountId = \App\Models\SystemSetting::where('key', 'inventory_default_vat_account')->value('value');
+        $withholdingTaxAccountId = \App\Models\SystemSetting::where('key', 'inventory_default_withholding_tax_account')->value('value');
+        $withholdingTaxExpenseAccountId = \App\Models\SystemSetting::where('key', 'inventory_default_withholding_tax_expense_account')->value('value');
+        $purchasePayableAccountId = \App\Models\SystemSetting::where('key', 'inventory_default_purchase_payable_account')->value('value');
+        $discountAccountId = \App\Models\SystemSetting::where('key', 'inventory_default_discount_account')->value('value');
+        $discountIncomeAccountId = \App\Models\SystemSetting::where('key', 'inventory_default_discount_income_account')->value('value');
+        $openingBalanceAccountId = \App\Models\SystemSetting::where('key', 'inventory_default_opening_balance_account')->value('value');
+        $isWithholdingReceivable = \App\Models\SystemSetting::where('key', 'inventory_default_is_withholding_receivable')->value('value') ?? false;
 
-        // If no settings found, return null to trigger error
+        // If no required settings found, return null to trigger error
         if (!$inventoryAccountId || !$salesAccountId || !$costAccountId) {
             return null;
         }
 
-        // Verify accounts exist
+        // Verify required accounts exist
         $inventoryAccount = ChartAccount::find($inventoryAccountId);
         $salesAccount = ChartAccount::find($salesAccountId);
         $costAccount = ChartAccount::find($costAccountId);
@@ -400,6 +681,97 @@ class ItemController extends Controller
             'inventory_account_id' => $inventoryAccountId,
             'sales_account_id' => $salesAccountId,
             'cost_account_id' => $costAccountId,
+            'vat_account_id' => $vatAccountId,
+            'withholding_tax_account_id' => $withholdingTaxAccountId,
+            'withholding_tax_expense_account_id' => $withholdingTaxExpenseAccountId,
+            'purchase_payable_account_id' => $purchasePayableAccountId,
+            'discount_account_id' => $discountAccountId,
+            'discount_income_account_id' => $discountIncomeAccountId,
+            'opening_balance_account_id' => $openingBalanceAccountId,
+            'is_withholding_receivable' => $isWithholdingReceivable,
         ];
+    }
+
+    /**
+     * Create opening balance GL transactions
+     */
+    private function createOpeningBalanceTransactions($item, $quantity, $value)
+    {
+        if (!$item->inventory_account_id) {
+            throw new \Exception('Inventory account is required for opening balance transactions.');
+        }
+
+        // Get opening balance account from inventory settings
+        $openingBalanceAccountId = \App\Models\SystemSetting::where('key', 'inventory_default_opening_balance_account')->value('value');
+        
+        if (!$openingBalanceAccountId) {
+            throw new \Exception('Opening balance account is not configured in inventory settings.');
+        }
+
+        $openingBalanceAccount = ChartAccount::find($openingBalanceAccountId);
+        if (!$openingBalanceAccount) {
+            throw new \Exception('Opening balance account not found.');
+        }
+
+        // Use item ID as transaction ID
+        $transactionId = $item->id;
+
+        // Create debit entry (Inventory Asset)
+        GlTransaction::create([
+            'chart_account_id' => $item->inventory_account_id,
+            'amount' => $value,
+            'nature' => 'debit',
+            'transaction_id' => $transactionId,
+            'transaction_type' => 'opening_balance',
+            'date' => now(),
+            'description' => 'Opening balance - ' . $item->name,
+            'branch_id' => auth()->user()->branch_id,
+            'user_id' => auth()->id(),
+        ]);
+
+        // Create credit entry (Opening Balance Equity)
+        GlTransaction::create([
+            'chart_account_id' => $openingBalanceAccount->id,
+            'amount' => $value,
+            'nature' => 'credit',
+            'transaction_id' => $transactionId,
+            'transaction_type' => 'opening_balance',
+            'date' => now(),
+            'description' => 'Opening balance - ' . $item->name,
+            'branch_id' => auth()->user()->branch_id,
+            'user_id' => auth()->id(),
+        ]);
+    }
+
+    /**
+     * Create opening balance inventory movement
+     */
+    private function createOpeningBalanceMovement($item, $quantity)
+    {
+        $costService = new InventoryCostService();
+        
+        // Add to cost layers
+        $costService->addInventory(
+            $item->id,
+            $quantity,
+            $item->cost_price ?? 0,
+            'opening_balance',
+            'Opening Balance - ' . $item->code,
+            now()->toDateString()
+        );
+
+        Movement::create([
+            'item_id' => $item->id,
+            'user_id' => auth()->id(),
+            'movement_type' => 'inventory_in',
+            'quantity' => $quantity,
+            'unit_cost' => $item->cost_price ?? 0,
+            'total_cost' => ($item->cost_price ?? 0) * $quantity,
+            'balance_before' => 0,
+            'balance_after' => $quantity,
+            'reference' => 'Opening Balance - ' . $item->code,
+            'notes' => 'Opening balance stock entry',
+            'movement_date' => now()->toDateString(),
+        ]);
     }
 }

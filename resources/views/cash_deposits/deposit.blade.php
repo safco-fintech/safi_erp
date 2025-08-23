@@ -20,7 +20,7 @@
             <div class="card-body">
                 <form action="{{ route('cash_deposits.depositStore') }}" method="POST">
                     @csrf
-                    <input type="hidden" name="collateral_id" value="{{ Hashids::encode($collateral->id) }}" />
+                    <input type="hidden" name="deposit_id" value="{{ Hashids::encode($deposit->id) }}" />
 
                     <div class="row">
                         <div class="col-md-6 mb-3">

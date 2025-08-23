@@ -2,7 +2,7 @@
 
 namespace App\Models;
 
-use App\Helpers\HashIdHelper;
+use Vinkla\Hashids\Facades\Hashids;
 use App\Traits\LogsActivity;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -176,16 +176,15 @@ class Payment extends Model
      */
     public function resolveRouteBinding($value, $field = null)
     {
-        // If field is hash_id, decode the hash ID
-        if ($field === 'hash_id' || $field === null) {
-            $id = HashIdHelper::decode($value);
-            if ($id !== null) {
-                return $this->findOrFail($id);
-            }
+        // Try to decode the hash ID first
+        $decoded = Hashids::decode($value);
+        
+        if (!empty($decoded)) {
+            return static::where('id', $decoded[0])->first();
         }
         
-        // If not a hash ID, try as regular ID
-        return $this->findOrFail($value);
+        // Fallback to regular ID lookup
+        return static::where('id', $value)->first();
     }
 
     /**
@@ -193,7 +192,7 @@ class Payment extends Model
      */
     public function getHashIdAttribute()
     {
-        return HashIdHelper::encode($this->id);
+        return Hashids::encode($this->id);
     }
 
     /**
@@ -201,6 +200,6 @@ class Payment extends Model
      */
     public function getRouteKey()
     {
-        return HashIdHelper::encode($this->id);
+        return Hashids::encode($this->id);
     }
 }

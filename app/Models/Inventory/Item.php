@@ -2,6 +2,7 @@
 
 namespace App\Models\Inventory;
 
+use Vinkla\Hashids\Facades\Hashids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
@@ -33,8 +34,18 @@ class Item extends Model
         'inventory_account_id',
         'sales_account_id',
         'cost_account_id',
+        'vat_account_id',
+        'withholding_tax_account_id',
+        'withholding_tax_expense_account_id',
+        'purchase_payable_account_id',
+        'discount_account_id',
+        'discount_income_account_id',
+        'is_withholding_receivable',
         'is_active',
         'track_stock',
+        'has_opening_balance',
+        'opening_balance_quantity',
+        'opening_balance_value',
     ];
 
     protected $casts = [
@@ -46,6 +57,10 @@ class Item extends Model
         'reorder_level' => 'integer',
         'is_active' => 'boolean',
         'track_stock' => 'boolean',
+        'is_withholding_receivable' => 'boolean',
+        'has_opening_balance' => 'boolean',
+        'opening_balance_quantity' => 'decimal:2',
+        'opening_balance_value' => 'decimal:2',
     ];
 
     protected $dates = ['deleted_at'];
@@ -79,6 +94,36 @@ class Item extends Model
     public function costAccount()
     {
         return $this->belongsTo(ChartAccount::class, 'cost_account_id');
+    }
+
+    public function vatAccount()
+    {
+        return $this->belongsTo(ChartAccount::class, 'vat_account_id');
+    }
+
+    public function withholdingTaxAccount()
+    {
+        return $this->belongsTo(ChartAccount::class, 'withholding_tax_account_id');
+    }
+
+    public function withholdingTaxExpenseAccount()
+    {
+        return $this->belongsTo(ChartAccount::class, 'withholding_tax_expense_account_id');
+    }
+
+    public function purchasePayableAccount()
+    {
+        return $this->belongsTo(ChartAccount::class, 'purchase_payable_account_id');
+    }
+
+    public function discountAccount()
+    {
+        return $this->belongsTo(ChartAccount::class, 'discount_account_id');
+    }
+
+    public function discountIncomeAccount()
+    {
+        return $this->belongsTo(ChartAccount::class, 'discount_income_account_id');
     }
 
     public function movements()
@@ -118,9 +163,9 @@ class Item extends Model
     public function getActionsAttribute()
     {
         $actions = '<div class="btn-group" role="group">';
-        $actions .= '<a href="' . route('inventory.items.show', $this->id) . '" class="btn btn-sm btn-outline-info" title="View"><i class="bx bx-show"></i></a>';
-        $actions .= '<a href="' . route('inventory.items.edit', $this->id) . '" class="btn btn-sm btn-outline-primary" title="Edit"><i class="bx bx-edit"></i></a>';
-        $actions .= '<button type="button" class="btn btn-sm btn-outline-danger delete-btn" data-id="' . $this->id . '" title="Delete"><i class="bx bx-trash"></i></button>';
+        $actions .= '<a href="' . route('inventory.items.show', $this->hash_id) . '" class="btn btn-sm btn-outline-info" title="View"><i class="bx bx-show"></i></a>';
+        $actions .= '<a href="' . route('inventory.items.edit', $this->hash_id) . '" class="btn btn-sm btn-outline-primary" title="Edit"><i class="bx bx-edit"></i></a>';
+        $actions .= '<button type="button" class="btn btn-sm btn-outline-danger delete-btn" data-id="' . $this->hash_id . '" title="Delete"><i class="bx bx-trash"></i></button>';
         $actions .= '</div>';
         
         return $actions;
@@ -176,5 +221,45 @@ class Item extends Model
         } else {
             return 'success';
         }
+    }
+
+    /**
+     * Get the route key for the model.
+     */
+    public function getRouteKeyName()
+    {
+        return 'hash_id';
+    }
+
+    /**
+     * Resolve the model instance for the given hash ID.
+     */
+    public function resolveRouteBinding($value, $field = null)
+    {
+        // Try to decode the hash ID first
+        $decoded = Hashids::decode($value);
+        
+        if (!empty($decoded)) {
+            return static::where('id', $decoded[0])->first();
+        }
+        
+        // Fallback to regular ID lookup
+        return static::where('id', $value)->first();
+    }
+
+    /**
+     * Get the hash ID for this model.
+     */
+    public function getHashIdAttribute()
+    {
+        return Hashids::encode($this->id);
+    }
+
+    /**
+     * Get the hash ID for routing.
+     */
+    public function getRouteKey()
+    {
+        return Hashids::encode($this->id);
     }
 }

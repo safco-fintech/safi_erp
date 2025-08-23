@@ -21,7 +21,7 @@ class ItemPolicy
     public function view(User $user, Item $item): bool
     {
         return $user->hasPermissionTo('view inventory items') && 
-               $user->company_id === $item->company_id;
+               $user->branch_id === $item->branch_id;
     }
 
     /**
@@ -38,7 +38,7 @@ class ItemPolicy
     public function update(User $user, Item $item): bool
     {
         return $user->hasPermissionTo('manage inventory items') && 
-               $user->company_id === $item->company_id;
+               $user->branch_id === $item->branch_id;
     }
 
     /**
@@ -47,7 +47,7 @@ class ItemPolicy
     public function delete(User $user, Item $item): bool
     {
         return $user->hasPermissionTo('manage inventory items') && 
-               $user->company_id === $item->company_id;
+               $user->branch_id === $item->branch_id;
     }
 
     /**
@@ -56,7 +56,7 @@ class ItemPolicy
     public function restore(User $user, Item $item): bool
     {
         return $user->hasPermissionTo('manage inventory items') && 
-               $user->company_id === $item->company_id;
+               $user->branch_id === $item->branch_id;
     }
 
     /**
@@ -65,6 +65,6 @@ class ItemPolicy
     public function forceDelete(User $user, Item $item): bool
     {
         return $user->hasPermissionTo('manage inventory items') && 
-               $user->company_id === $item->company_id;
+               $user->branch_id === $item->branch_id;
     }
 }

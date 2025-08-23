@@ -121,7 +121,7 @@
                                     <div class="col-md-12 mb-4">
                                         <div class="card">
                                             <div class="card-header">
-                                                <h6 class="mb-0"><i class="bx bx-money me-2"></i>Cash Collateral Options
+                                                <h6 class="mb-0"><i class="bx bx-money me-2"></i>Cash Deposit Options
                                                 </h6>
                                             </div>
                                             <div class="card-body">
@@ -131,16 +131,16 @@
                                                             <input type="checkbox" class="form-check-input" value="1"
                                                                 name="has_cash_deposit" id="has_cash_deposit">
                                                             <label class="form-check-label" for="has_cash_deposit">
-                                                                Apply Cash Collateral to All Customers
+                                                                Apply Cash Deposit to All Customers
                                                             </label>
                                                         </div>
                                                     </div>
 
                                                     <div class="col-md-6 mb-3" id="collateral-type-container"
                                                         style="display: none;">
-                                                        <label class="form-label">Collateral Type</label>
+                                                        <label class="form-label">Deposit Type</label>
                                                         <select name="deposit_account_id" class="form-select">
-                                                            <option value="">Select Collateral Type</option>
+                                                            <option value="">Select Deposit Type</option>
                                                             @foreach($collateralTypes as $type)
                                                                 <option value="{{ $type->id }}">{{ $type->name }}</option>
                                                             @endforeach

@@ -12,143 +12,174 @@
         ]" />
         <div class="d-flex justify-content-between align-items-center mb-3">
             <h6 class="mb-0 text-uppercase">Customer Profile</h6>
-            @can('create loan')
-            <a href="#" class="btn btn-sm btn-primary">
-                <i class="bx bx-plus"></i> Apply for Loan
-            </a>
-            @endcan
         </div>
         <div class="row">
-            <!-- Total Loans -->
+            <!-- Cash Deposit Balance -->
             <div class="col-md-3">
                 <div class="card radius-10">
                     <div class="card-body">
                         <div class="d-flex align-items-center">
                             <div>
-                                <p class="mb-0 text-secondary">Total Loans</p>
+                                <p class="mb-0 text-secondary">Cash Deposit Balance</p>
                                 <h4 class="my-1">
-                                    {{ number_format($customer->loans->sum('amount'), 2) }}
+                                    {{ number_format($customer->cash_deposit_balance, 2) }}
                                 </h4>
                                 <p class="mb-0 font-13 text-success">
-                                    <i class="bx bxs-up-arrow align-middle"></i> Up to date
+                                    <i class="bx bxs-wallet align-middle"></i> Available
                                 </p>
                             </div>
                             <div class="widgets-icons bg-light-success text-success ms-auto">
                                 <i class="bx bxs-wallet"></i>
                             </div>
                         </div>
+                        @if($customer->cash_deposit_balance > 0)
+                        <div class="mt-3 d-flex gap-2">
+                            @can('deposit cash deposit')
+                            <a href="{{ route('cash_deposits.create') }}?customer_id={{ Hashids::encode($customer->id) }}" class="btn btn-sm btn-primary flex-fill">
+                                <i class="bx bx-plus"></i> Deposit
+                            </a>
+                            @endcan
+                            @can('withdraw cash deposit')
+                            <a href="{{ route('cash_deposits.withdraw', Hashids::encode($customer->id)) }}" class="btn btn-sm btn-success flex-fill">
+                                <i class="bx bx-minus"></i> Withdraw
+                            </a>
+                            @endcan
+                        </div>
+                        @endif
                     </div>
                 </div>
             </div>
 
-            <!-- Default Loans -->
+            <!-- Account Balance -->
             <div class="col-md-3">
                 <div class="card radius-10">
                     <div class="card-body">
                         <div class="d-flex align-items-center">
                             <div>
-                                <p class="mb-0 text-secondary">Default Loans</p>
+                                <p class="mb-0 text-secondary">Account Balance</p>
                                 <h4 class="my-1">
-                                    {{
-                                        number_format(
-                                            \App\Models\LoanSchedule::where('customer_id', $customer->id)
-                                                ->whereDate('due_date', '<', now())
-                                                ->sum(\DB::raw('principal + interest'))
-                                            -
-                                            \App\Models\Repayment::where('customer_id', $customer->id)
-                                                ->sum(\DB::raw('principal + interest'))
-                                        , 2)
-                                    }}
+                                    {{ number_format($customer->account_balance, 2) }}
                                 </h4>
-                                <p class="mb-0 font-13 text-danger">
-                                    <i class="bx bxs-down-arrow align-middle"></i> In arrears (10 days)
+                                <p class="mb-0 font-13 {{ $customer->account_balance >= 0 ? 'text-success' : 'text-danger' }}">
+                                    <i class="bx {{ $customer->account_balance >= 0 ? 'bxs-up-arrow' : 'bxs-down-arrow' }} align-middle"></i> 
+                                    {{ $customer->account_balance >= 0 ? 'Credit' : 'Debit' }}
                                 </p>
                             </div>
-                            <div class="widgets-icons bg-light-danger text-danger ms-auto">
-                                <i class="bx bxs-error"></i>
+                            <div class="widgets-icons {{ $customer->account_balance >= 0 ? 'bg-light-success text-success' : 'bg-light-danger text-danger' }} ms-auto">
+                                <i class="bx bxs-bank"></i>
                             </div>
                         </div>
                     </div>
                 </div>
             </div>
 
-            <!-- Total Arrears -->
+            <!-- Credit Limit -->
             <div class="col-md-3">
                 <div class="card radius-10">
                     <div class="card-body">
                         <div class="d-flex align-items-center">
                             <div>
-                                <p class="mb-0 text-secondary">Total Arrears</p>
+                                <p class="mb-0 text-secondary">Credit Limit</p>
                                 <h4 class="my-1">
-                                    {{
-                                        number_format(
-                                            \App\Models\LoanSchedule::where('customer_id', $customer->id)
-                                                ->whereDate('due_date', '<', now())
-                                                ->sum(\DB::raw('principal + interest'))
-                                            -
-                                            \App\Models\Repayment::where('customer_id', $customer->id)
-                                                ->sum(\DB::raw('principal + interest'))
-                                        , 2)
-                                    }}
+                                    {{ number_format($customer->credit_limit ?? 0, 2) }}
+                                </h4>
+                                <p class="mb-0 font-13 text-info">
+                                    <i class="bx bxs-credit-card align-middle"></i> Available
+                                </p>
+                            </div>
+                            <div class="widgets-icons bg-light-info text-info ms-auto">
+                                <i class="bx bxs-credit-card"></i>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Total Due Invoices -->
+            <div class="col-md-3">
+                <div class="card radius-10">
+                    <div class="card-body">
+                        <div class="d-flex align-items-center">
+                            <div>
+                                <p class="mb-0 text-secondary">Total Due Invoices</p>
+                                <h4 class="my-1">
+                                    {{ number_format($customer->total_due_invoices, 2) }}
                                 </h4>
                                 <p class="mb-0 font-13 text-warning">
-                                    <i class="bx bxs-info-circle align-middle"></i>
-                                    @php
-                                        $today = now()->toDateString();
-                                        $daysInArrears = \DB::table('loan_schedules as s')
-                                            ->leftJoin('repayments as r', 's.id', '=', 'r.loan_schedule_id')
-                                            ->where('s.customer_id', $customer->id)
-                                            ->selectRaw('
-                                                s.id,
-                                                s.due_date,
-                                                (s.principal + s.interest) as amount_due,
-                                                IFNULL(SUM(r.principal + r.interest), 0) as total_paid,
-                                                CASE
-                                                    WHEN SUM(r.principal + r.interest) < (s.principal + s.interest)
-                                                         AND ? > s.due_date
-                                                    THEN DATEDIFF(?, s.due_date)
-                                                    WHEN SUM(r.principal + r.interest) >= (s.principal + s.interest)
-                                                         AND MAX(r.payment_date) > s.due_date
-                                                    THEN DATEDIFF(MAX(r.payment_date), s.due_date)
-                                                    ELSE 0
-                                                END as days_in_arrears', [$today, $today])
-                                            ->groupBy('s.id', 's.due_date', 's.principal', 's.interest')
-                                            ->orderBy('s.due_date')
-                                            ->get();
-                                        $maxDays = $daysInArrears->max('days_in_arrears');
-                                    @endphp
-                                    {{ $maxDays > 0 ? $maxDays . ' days in Arrears' : 'Up to date' }}
+                                    <i class="bx bxs-time-five align-middle"></i> Outstanding
                                 </p>
                             </div>
                             <div class="widgets-icons bg-light-warning text-warning ms-auto">
-                                <i class="bx bxs-time-five"></i>
+                                <i class="bx bxs-file-doc"></i>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="row mt-3">
+            <!-- Total Orders -->
+            <div class="col-md-3">
+                <div class="card radius-10">
+                    <div class="card-body">
+                        <div class="d-flex align-items-center">
+                            <div>
+                                <p class="mb-0 text-secondary">Total Orders</p>
+                                <h4 class="my-1">{{ $customer->total_orders }}</h4>
+                                <p class="mb-0 font-13 text-primary">
+                                    <i class="bx bxs-shopping-bag align-middle"></i> Sales Orders
+                                </p>
+                            </div>
+                            <div class="widgets-icons bg-light-primary text-primary ms-auto">
+                                <i class="bx bxs-shopping-bag"></i>
                             </div>
                         </div>
                     </div>
                 </div>
             </div>
 
-            <!-- Pending Penalties -->
+            <!-- Total Proformas -->
             <div class="col-md-3">
                 <div class="card radius-10">
                     <div class="card-body">
                         <div class="d-flex align-items-center">
                             <div>
-                                <p class="mb-0 text-secondary">Pending Penalties</p>
-                                <h4 class="my-1">
-                                    {{ number_format(\App\Models\LoanSchedule::where('customer_id', $customer->id)->sum('penalty_amount') - \App\Models\Repayment::where('customer_id', $customer->id)->sum('penalt_amount'), 2) }}
-                                </h4>
-                                <p class="mb-0 font-13 text-danger">
-                                    <i class="bx bxs-error-circle align-middle"></i> Unpaid
+                                <p class="mb-0 text-secondary">Total Proformas</p>
+                                <h4 class="my-1">{{ $customer->total_proformas }}</h4>
+                                <p class="mb-0 font-13 text-secondary">
+                                    <i class="bx bxs-file align-middle"></i> Quotations
                                 </p>
                             </div>
-                            <div class="widgets-icons bg-light-danger text-danger ms-auto">
-                                <i class="bx bxs-wallet-alt"></i>
+                            <div class="widgets-icons bg-light-secondary text-secondary ms-auto">
+                                <i class="bx bxs-file"></i>
                             </div>
                         </div>
                     </div>
                 </div>
             </div>
+
+            <!-- Total Invoices -->
+            <div class="col-md-3">
+                <div class="card radius-10">
+                    <div class="card-body">
+                        <div class="d-flex align-items-center">
+                            <div>
+                                <p class="mb-0 text-secondary">Total Invoices</p>
+                                <h4 class="my-1">{{ $customer->total_invoices }}</h4>
+                                <p class="mb-0 font-13 text-info">
+                                    <i class="bx bxs-receipt align-middle"></i> Generated
+                                </p>
+                            </div>
+                            <div class="widgets-icons bg-light-info text-info ms-auto">
+                                <i class="bx bxs-receipt"></i>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+
         </div>
 
         <div class="row">
@@ -180,52 +211,20 @@
                                             <td>{{ $customer->customerNo }}</td>
                                         </tr>
                                         <tr>
-                                            <th scope="row">Category :</th>
-                                            <td>{{ $customer->category }}</td>
-                                        </tr>
-                                        <tr>
                                             <th scope="row">Phone :</th>
-                                            <td>{{ $customer->phone1 }}</td>
+                                            <td>{{ $customer->phone }}</td>
                                         </tr>
                                         <tr>
-                                            <th scope="row">Gender :</th>
-                                            <td>{{ $customer->sex }}</td>
+                                            <th scope="row">Email :</th>
+                                            <td>{{ $customer->email ?: 'No email provided' }}</td>
                                         </tr>
                                         <tr>
-                                            <th scope="row">Alt Phone :</th>
-                                            <td>{{ $customer->phone2 ?? 'N/A'}}</td>
-                                        </tr>
-                                        <tr>
-                                            <th scope="row">Work :</th>
-                                            <td>{{ $customer->work ?? 'N/A'}}</td>
-                                        </tr>
-                                        <tr>
-                                            <th scope="row">Work Address :</th>
-                                            <td>{{ $customer->workAddress ?? 'N/A'}}</td>
-                                        </tr>
-                                        <tr>
-                                            <th scope="row">Id Type :</th>
-                                            <td>{{ $customer->idType ?? 'N/A'}}</td>
-                                        </tr>
-                                        <tr>
-                                            <th scope="row">Id Number :</th>
-                                            <td>{{ $customer->idNumber ?? 'N/A'}}</td>
-                                        </tr>
-                                        <tr>
-                                            <th scope="row">Region :</th>
-                                            <td>{{ $customer->region->name ?? 'N/A' }}</td>
-                                        </tr>
-                                        <tr>
-                                            <th scope="row">District :</th>
-                                            <td>{{ $customer->district->name ?? 'N/A' }}</td>
+                                            <th scope="row">Credit Limit :</th>
+                                            <td>{{ $customer->credit_limit ? number_format($customer->credit_limit, 2) : 'N/A' }}</td>
                                         </tr>
                                         <tr>
                                             <th scope="row">Branch :</th>
                                             <td>{{ $customer->branch->name ?? 'N/A' }}</td>
-                                        </tr>
-                                        <tr>
-                                            <th scope="row">Relation with business :</th>
-                                            <td>{{ $customer->relation ?? 'N/A' }}</td>
                                         </tr>
                                         <tr>
                                             <th scope="row">Company :</th>
@@ -233,7 +232,7 @@
                                         </tr>
                                         <tr>
                                             <th scope="row">Description :</th>
-                                            <td>{{ $customer->company->description ?? 'N/A' }}</td>
+                                            <td>{{ $customer->description ?? 'N/A' }}</td>
                                         </tr>
                                         <tr>
                                             <th scope="row">Registrar :</th>
@@ -249,16 +248,7 @@
                                         </tr>
                                     </tbody>
                                 </table>
-                                <table class="table table-borderless">
-                                    <tr>
-                                        <th>Assigned Loan officers :</th>
-                                    </tr>
-                                    @foreach($customer->loanOfficers as $officers)
-                                    <tr>
-                                        <td>{{$officers->name}}</td>
-                                    </tr>
-                                    @endforeach
-                                </table>
+
                             </div>
                         </div>
 
@@ -266,6 +256,9 @@
                         <div class="mt-4 d-flex flex-wrap gap-2">
                             <a href="{{ route('customers.edit', Hashids::encode($customer->id)) }}" class="btn btn-sm btn-warning flex-fill">
                                 <i class="bx bx-edit"></i> Edit
+                            </a>
+                            <a href="{{ route('sales.invoices.create', ['customer_id' => Hashids::encode($customer->id)]) }}" class="btn btn-sm btn-primary flex-fill">
+                                <i class="bx bx-plus"></i> Create Invoice
                             </a>
                             <form action="{{ route('customers.destroy', Hashids::encode($customer->id)) }}" method="POST" class="flex-fill delete-form" style="display:inline;">
                                 @csrf
@@ -280,13 +273,71 @@
                 </div>
             </div>
 
+            <!-- Company Information -->
+            @if($customer->company_name || $customer->company_registration_number || $customer->tin_number || $customer->vat_number)
+            <div class="col-xl-4">
+                <div class="card">
+                    <div class="card-body">
+                        <h5 class="card-title mb-4">Company Information</h5>
+                        <hr class="my-4">
 
+                        <div class="table-responsive">
+                            <table class="table table-borderless">
+                                <tbody>
+                                    @if($customer->company_name)
+                                    <tr>
+                                        <th scope="row">Company Name :</th>
+                                        <td>{{ $customer->company_name }}</td>
+                                    </tr>
+                                    @endif
+                                    @if($customer->company_registration_number)
+                                    <tr>
+                                        <th scope="row">Registration Number :</th>
+                                        <td>{{ $customer->company_registration_number }}</td>
+                                    </tr>
+                                    @endif
+                                    @if($customer->tin_number)
+                                    <tr>
+                                        <th scope="row">TIN Number :</th>
+                                        <td>{{ $customer->tin_number }}</td>
+                                    </tr>
+                                    @endif
+                                    @if($customer->vat_number)
+                                    <tr>
+                                        <th scope="row">VAT Number :</th>
+                                        <td>{{ $customer->vat_number }}</td>
+                                    </tr>
+                                    @endif
+
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            @endif
 
             <!-- Profile Details -->
             <div class="col-xl-8">
                 <div class="card">
                     <div class="card-body">
-                        <h5 class="card-title mb-4">Cash Collateral Records</h5>
+                        <div class="d-flex justify-content-between align-items-center mb-4">
+                            <h5 class="card-title mb-0">Cash Deposits</h5>
+                            @if($customer->cash_deposit_balance > 0)
+                            <div class="btn-group">
+                                @can('deposit cash deposit')
+                                <a href="{{ route('cash_deposits.create') }}?customer_id={{ Hashids::encode($customer->id) }}" class="btn btn-sm btn-primary">
+                                    <i class="bx bx-plus"></i> New Deposit
+                                </a>
+                                @endcan
+                                @can('withdraw cash deposit')
+                                <a href="{{ route('cash_deposits.withdraw', Hashids::encode($customer->id)) }}" class="btn btn-sm btn-success">
+                                    <i class="bx bx-minus"></i> Withdraw
+                                </a>
+                                @endcan
+                            </div>
+                            @endif
+                        </div>
                         <hr class="my-4">
 
                         <div class="table-responsive">
@@ -300,144 +351,43 @@
                                     </tr>
                                 </thead>
                                 <tbody>
-                                    @foreach($customer->collaterals as $collateral)
-                                    <tr>
-                                        <td>{{ $collateral->type->name ?? 'N/A' }}</td> {{-- Access type name --}}
-                                        <td>{{ number_format($collateral->amount, 2) }}</td> {{-- Assuming 'amount' field --}}
-                                        <td>{{ $collateral->created_at->format('M d, Y') }}</td>
-                                        <td class="text-center">
-                                            @can('view cash collaterals')
-                                            <a href="{{ route('cash_collaterals.show', Hashids::encode($collateral->id)) }}" class="btn btn-sm btn-warning">
-                                                View
-                                            </a>
-                                            @endcan
-
-                                            @can('deposit cash collateral')
-                                            <a href="{{ route('cash_collaterals.deposit',Hashids::encode($collateral->id)) }}" class="btn btn-sm btn-primary">
-                                                Deposit
-                                            </a>
-                                            @endcan
-
-                                            @can('withdraw cash collateral')
-                                            <a href="{{ route('cash_collaterals.withdraw', Hashids::encode($collateral->id)) }}" class="btn btn-sm btn-success">
-                                                Withdraw
-                                            </a>
-                                            @endcan
-                                        </td>
-                                    </tr>
-                                    @endforeach
                                 </tbody>
                             </table>
-
                         </div>
                     </div>
 
-                    <!-- Roles and Permissions Card -->
-                    <div class="card">
-                        <div class="card-body">
-                            <h5 class="card-title mb-4">Loans Records</h5>
-                            <hr class="my-4">
-                            <div class="table-responsive">
-                                <table class="table table-bordered dt-responsive nowrap table-striped" id="loansTable">
-                                    <thead>
-                                        <tr>
-                                            <th>Loan ID</th>
-                                            <th>Amount</th>
-                                            <th>Total Amount</th>
-                                            <th>Paid Amount</th>
-                                            <th>Balance</th>
-                                            <th>Status</th>
-                                            <th>Disbursed On</th>
-                                            <th class="text-center">Actions</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody>
-                                        @foreach($customer->loans as $loan)
-                                        <tr>
-                                            <td>{{ $loan->id }}</td>
-                                            <td>{{ number_format($loan->amount, 2) }}</td>
-                                            <td>{{ number_format($loan->amount_total, 2) }}</td>
-                                            <td>
-                                                {{ number_format(\App\Models\Repayment::where('loan_id', $loan->id)->sum(\DB::raw('principal + interest')), 2) }}
-                                            </td>
-                                            <td>
-                                                {{ number_format($loan->amount_total - \App\Models\Repayment::where('loan_id', $loan->id)->sum(\DB::raw('principal + interest')), 2) }}
-                                            </td>
-                                            <td>
-                                                @if($loan->status === 'active')
-                                                    <span class="badge bg-success">{{ ucfirst($loan->status) }}</span>
-                                                @elseif($loan->status === 'pending')
-                                                    <span class="badge bg-warning">{{ ucfirst($loan->status) }}</span>
-                                                @elseif($loan->status === 'closed')
-                                                    <span class="badge bg-secondary">{{ ucfirst($loan->status) }}</span>
-                                                @elseif($loan->status === 'defaulted')
-                                                    <span class="badge bg-danger">{{ ucfirst($loan->status) }}</span>
-                                                @else
-                                                    <span class="badge bg-info">{{ ucfirst($loan->status) }}</span>
-                                                @endif
-                                            </td>
-                                            <td>{{ $loan->disbursed_on }}</td>
-                                            <td class="text-center">
-                                                @can('view loan details')
-                                                <a href="{{ route('loans.show', Hashids::encode($loan->id)) }}" class="btn btn-sm btn-info">View</a>
-                                                @endcan
 
-                                                @can('edit loan')
-                                                @if($loan->status == 'Pending')
-                                                <a href="{{ route('loans.edit', Hashids::encode($loan->id)) }}" class="btn btn-sm btn-primary">Edit</a>
-                                                @endif
-                                                @endcan
-                                            </td>
-                                        </tr>
-                                        @endforeach
-                                    </tbody>
-                                </table>
-
-                            </div>
-                        </div>
-                    </div>
                 </div>
 
-                <!---- document card --->
+                <!---- unpaid invoices card --->
 
                 <div class="col-xl-12">
                     <div class="card">
                         <div class="card-body">
-                            <div class="text-center mb-3">
-                                <h5 class="font-size-16 text-truncate">Customer Documents</h5>
+                            <div class="d-flex justify-content-between align-items-center mb-3">
+                                <h5 class="font-size-16 text-truncate mb-0">Customer Unpaid Invoices</h5>
+                                <a href="{{ route('sales.invoices.create', ['customer_id' => Hashids::encode($customer->id)]) }}" class="btn btn-sm btn-primary">
+                                    <i class="bx bx-plus"></i> Create New Invoice
+                                </a>
                             </div>
 
-                            @if ($customer->filetypes->count())
                             <div class="table-responsive">
-                                <table class="table table-bordered table-striped" id="fileTable">
+                                <table class="table table-bordered table-striped" id="unpaidInvoicesTable">
                                     <thead class="thead-light">
                                         <tr>
                                             <th>#</th>
-                                            <th>File Name</th>
+                                            <th>Invoice No</th>
+                                            <th>Date</th>
+                                            <th>Total Amount</th>
+                                            <th>Balance Due</th>
+                                            <th>Status</th>
                                             <th>Actions</th>
                                         </tr>
                                     </thead>
                                     <tbody>
-                                        @foreach ($customer->filetypes as $index => $file)
-                                        <tr>
-                                            <td>{{ $index + 1 }}</td>
-                                            <td>{{ $file->name }}</td>
-                                            <td>
-                                                @if($file->pivot->document_path)
-                                                <a href="{{ asset('storage/' . $file->pivot->document_path) }}" class="btn btn-sm btn-info" target="_blank">View</a>
-                                                <a href="{{ asset('storage/' . $file->pivot->document_path) }}" class="btn btn-sm btn-success" download>Download</a>
-                                                @else
-                                                <span class="text-danger">No file to view/download</span>
-                                                @endif
-                                            </td>
-                                        </tr>
-                                        @endforeach
                                     </tbody>
                                 </table>
                             </div>
-                            @else
-                            <p class="text-center text-muted">No files uploaded.</p>
-                            @endif
                         </div>
                     </div>
                 </div>
@@ -458,131 +408,89 @@
 
         @push('scripts')
         <script>
-            // Password toggle functionality
-            document.getElementById('toggleCurrentPassword').addEventListener('click', function() {
-                const passwordInput = document.getElementById('current_password');
-                const icon = this.querySelector('i');
-
-                if (passwordInput.type === 'password') {
-                    passwordInput.type = 'text';
-                    icon.classList.remove('bx-show');
-                    icon.classList.add('bx-hide');
-                } else {
-                    passwordInput.type = 'password';
-                    icon.classList.remove('bx-hide');
-                    icon.classList.add('bx-show');
-                }
-            });
-
-            document.getElementById('toggleNewPassword').addEventListener('click', function() {
-                const passwordInput = document.getElementById('new_password');
-                const icon = this.querySelector('i');
-
-                if (passwordInput.type === 'password') {
-                    passwordInput.type = 'text';
-                    icon.classList.remove('bx-show');
-                    icon.classList.add('bx-hide');
-                } else {
-                    passwordInput.type = 'password';
-                    icon.classList.remove('bx-hide');
-                    icon.classList.add('bx-show');
-                }
-            });
-
-            document.getElementById('toggleConfirmPassword').addEventListener('click', function() {
-                const passwordInput = document.getElementById('new_password_confirmation');
-                const icon = this.querySelector('i');
-
-                if (passwordInput.type === 'password') {
-                    passwordInput.type = 'text';
-                    icon.classList.remove('bx-show');
-                    icon.classList.add('bx-hide');
-                } else {
-                    passwordInput.type = 'password';
-                    icon.classList.remove('bx-hide');
-                    icon.classList.add('bx-show');
-                }
-            });
-
-            // Password strength checker
-            document.getElementById('new_password').addEventListener('input', function() {
-                const password = this.value;
-                const strengthSection = document.getElementById('passwordStrengthSection');
-                const strengthBar = document.getElementById('passwordStrength');
-                const feedback = document.getElementById('passwordFeedback');
-
-                if (password.length > 0) {
-                    strengthSection.style.display = 'block';
-
-                    let strength = 0;
-                    let feedbackText = '';
-
-                    // Check length
-                    if (password.length >= 8) strength += 25;
-                    if (password.length >= 12) strength += 25;
-
-                    // Check for lowercase
-                    if (/[a-z]/.test(password)) strength += 25;
-
-                    // Check for uppercase
-                    if (/[A-Z]/.test(password)) strength += 25;
-
-                    // Check for numbers
-                    if (/[0-9]/.test(password)) strength += 25;
-
-                    // Check for special characters
-                    if (/[^A-Za-z0-9]/.test(password)) strength += 25;
-
-                    // Cap at 100%
-                    strength = Math.min(strength, 100);
-
-                    // Update progress bar
-                    strengthBar.style.width = strength + '%';
-
-                    // Update color and feedback
-                    if (strength < 25) {
-                        strengthBar.className = 'progress-bar bg-danger';
-                        feedbackText = 'Very Weak';
-                    } else if (strength < 50) {
-                        strengthBar.className = 'progress-bar bg-warning';
-                        feedbackText = 'Weak';
-                    } else if (strength < 75) {
-                        strengthBar.className = 'progress-bar bg-info';
-                        feedbackText = 'Good';
-                    } else {
-                        strengthBar.className = 'progress-bar bg-success';
-                        feedbackText = 'Strong';
+            // Server-side DataTables Initialization
+            $(document).ready(function() {
+                // Cash Deposits Table
+                $('#collateralTable').DataTable({
+                    processing: true,
+                    serverSide: true,
+                    ajax: {
+                        url: '{{ route("customers.deposits.datatable", Hashids::encode($customer->id)) }}',
+                        type: 'GET'
+                    },
+                    columns: [
+                        {data: 'type_name', name: 'type_name'},
+                        {data: 'formatted_amount', name: 'amount'},
+                        {data: 'formatted_date', name: 'created_at'},
+                        {data: 'actions', name: 'actions', orderable: false, searchable: false}
+                    ],
+                    responsive: true,
+                    pageLength: 10,
+                    lengthMenu: [[5, 10, 25, 50, -1], [5, 10, 25, 50, "All"]],
+                    order: [[2, 'desc']], // Sort by date descending
+                    language: {
+                        search: "Search deposits:",
+                        lengthMenu: "Show _MENU_ deposits per page",
+                        info: "Showing _START_ to _END_ of _TOTAL_ deposits",
+                        infoEmpty: "Showing 0 to 0 of 0 deposits",
+                        infoFiltered: "(filtered from _MAX_ total deposits)",
+                        zeroRecords: "No deposits found",
+                        processing: "Loading deposits..."
                     }
+                });
 
-                    feedback.textContent = feedbackText;
-                } else {
-                    strengthSection.style.display = 'none';
-                }
-            });
+                // Unpaid Invoices Table
+                $('#unpaidInvoicesTable').DataTable({
+                    processing: true,
+                    serverSide: true,
+                    ajax: {
+                        url: '{{ route("customers.invoices.datatable", Hashids::encode($customer->id)) }}',
+                        type: 'GET'
+                    },
+                    columns: [
+                        {data: 'DT_RowIndex', name: 'DT_RowIndex', orderable: false, searchable: false},
+                        {data: 'invoice_number', name: 'invoice_number'},
+                        {data: 'formatted_date', name: 'invoice_date'},
+                        {data: 'formatted_total', name: 'total_amount', className: 'text-end'},
+                        {data: 'formatted_balance', name: 'balance_due', className: 'text-end'},
+                        {data: 'status_badge', name: 'status'},
+                        {data: 'actions', name: 'actions', orderable: false, searchable: false}
+                    ],
+                    responsive: true,
+                    pageLength: 10,
+                    lengthMenu: [[5, 10, 25, 50, -1], [5, 10, 25, 50, "All"]],
+                    order: [[2, 'desc']], // Sort by date descending
+                    language: {
+                        search: "Search invoices:",
+                        lengthMenu: "Show _MENU_ invoices per page",
+                        info: "Showing _START_ to _END_ of _TOTAL_ invoices",
+                        infoEmpty: "Showing 0 to 0 of 0 invoices",
+                        infoFiltered: "(filtered from _MAX_ total invoices)",
+                        zeroRecords: "No invoices found",
+                        processing: "Loading invoices..."
+                    }
+                });
 
-            // Form validation
-            document.getElementById('profileForm').addEventListener('submit', function(e) {
-                const newPassword = document.getElementById('new_password').value;
-                const confirmPassword = document.getElementById('new_password_confirmation').value;
-                const currentPassword = document.getElementById('current_password').value;
-
-                if (newPassword && !currentPassword) {
+                // Delete confirmation
+                $('.delete-form').on('submit', function(e) {
                     e.preventDefault();
-                    alert('Please enter your current password to change it.');
-                    return false;
-                }
-
-                if (newPassword && newPassword !== confirmPassword) {
-                    e.preventDefault();
-                    alert('New passwords do not match!');
-                    return false;
-                }
-
-                if (newPassword && newPassword.length < 8) {
-                    e.preventDefault();
-                    alert('New password must be at least 8 characters long!');
-                    return false;
-                }
+                    const customerName = $(this).find('button').data('name');
+                    
+                    Swal.fire({
+                        title: 'Are you sure?',
+                        text: `Do you want to delete customer "${customerName}"?`,
+                        icon: 'warning',
+                        showCancelButton: true,
+                        confirmButtonColor: '#d33',
+                        cancelButtonColor: '#3085d6',
+                        confirmButtonText: 'Yes, delete!',
+                        cancelButtonText: 'Cancel'
+                    }).then((result) => {
+                        if (result.isConfirmed) {
+                            this.submit();
+                        }
+                    });
+                });
             });
         </script>
         @endpush

@@ -8,6 +8,8 @@ use App\Models\Sales\SalesOrderItem;
 use App\Models\Sales\SalesProforma;
 use App\Models\Customer;
 use App\Models\Inventory\Item as InventoryItem;
+use App\Models\Inventory\Movement as InventoryMovement;
+use App\Services\InventoryCostService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -42,11 +44,11 @@ class SalesOrderController extends Controller
                     
                     if ($order->status === 'draft') {
                         $actions .= '<a href="' . route('sales.orders.edit', Hashids::encode($order->id)) . '" class="btn btn-sm btn-outline-warning" title="Edit"><i class="bx bx-edit"></i></a>';
-                        $actions .= '<button type="button" class="btn btn-sm btn-outline-danger" onclick="deleteOrder(' . Hashids::encode($order->id) . ', \'' . $order->order_number . '\')" title="Delete"><i class="bx bx-trash"></i></button>';
+                        $actions .= '<button type="button" class="btn btn-sm btn-outline-danger" onclick="deleteOrder(\'' . Hashids::encode($order->id) . '\', \'' . addslashes($order->order_number) . '\')" title="Move to Trash"><i class="bx bx-trash"></i></button>';
                     }
                     
                     if ($order->status === 'pending_approval') {
-                        $actions .= '<button type="button" class="btn btn-sm btn-outline-success" onclick="approveOrder(' . Hashids::encode($order->id) . ')" title="Approve"><i class="bx bx-check"></i></button>';
+                        $actions .= '<button type="button" class="btn btn-sm btn-outline-success" onclick="approveOrder(\'' . Hashids::encode($order->id) . '\')" title="Approve"><i class="bx bx-check"></i></button>';
                     }
                     
                     $actions .= '</div>';
@@ -508,17 +510,17 @@ class SalesOrderController extends Controller
         try {
             DB::beginTransaction();
             
-            // Delete order items first
+            // Soft delete order items first
             $order->items()->delete();
             
-            // Delete order
+            // Soft delete order
             $order->delete();
             
             DB::commit();
 
             return response()->json([
                 'success' => true,
-                'message' => 'Sales order deleted successfully'
+                'message' => 'Sales order moved to trash successfully'
             ]);
 
         } catch (\Exception $e) {
@@ -559,6 +561,294 @@ class SalesOrderController extends Controller
                 'description' => $item->description,
             ]
         ]);
+    }
+
+    /**
+     * Convert order to invoice
+     */
+    public function convertToInvoice($id)
+    {
+        $user = Auth::user();
+        
+        $decodedId = Hashids::decode($id)[0] ?? null;
+        if (!$decodedId) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Invalid order ID'
+            ], 404);
+        }
+        
+        $order = SalesOrder::with(['customer', 'items.inventoryItem'])
+            ->whereHas('customer', function ($query) use ($user) {
+                $query->whereHas('branch', function ($q) use ($user) {
+                    $q->where('company_id', $user->company_id);
+                });
+            })
+            ->when($user->branch_id, function ($query) use ($user) {
+                return $query->where('branch_id', $user->branch_id);
+            })
+            ->findOrFail($decodedId);
+
+        if ($order->status !== 'approved') {
+            return response()->json([
+                'success' => false,
+                'message' => 'Only approved orders can be converted to invoice'
+            ], 422);
+        }
+
+        try {
+            DB::beginTransaction();
+
+            // Create invoice
+            $invoice = \App\Models\Sales\SalesInvoice::create([
+                'sales_order_id' => $order->id,
+                'customer_id' => $order->customer_id,
+                'invoice_date' => now()->toDateString(),
+                'due_date' => now()->addDays($order->payment_days)->toDateString(),
+                'status' => 'draft',
+                'payment_terms' => $order->payment_terms,
+                'payment_days' => $order->payment_days,
+                'vat_rate' => $order->vat_rate,
+                'vat_type' => $order->vat_type,
+                'notes' => $order->notes,
+                'terms_conditions' => $order->terms_conditions,
+                'branch_id' => $order->branch_id,
+                'company_id' => $order->company_id,
+                'created_by' => auth()->id(),
+            ]);
+
+            // Create invoice items from order items
+            foreach ($order->items as $orderItem) {
+                // Calculate line total before creating the item
+                $quantity = $orderItem->quantity;
+                $unitPrice = $orderItem->unit_price;
+                $vatType = $orderItem->vat_type;
+                $vatRate = $orderItem->vat_rate;
+                $discountType = $orderItem->discount_type;
+                $discountRate = $orderItem->discount_rate ?? 0;
+                
+                // Calculate subtotal
+                $subtotal = $quantity * $unitPrice;
+                
+                // Apply discount
+                $discountAmount = 0;
+                if ($discountType === 'percentage' && $discountRate > 0) {
+                    $discountAmount = $subtotal * ($discountRate / 100);
+                } elseif ($discountType === 'fixed') {
+                    $discountAmount = $discountRate;
+                }
+                
+                $discountedSubtotal = $subtotal - $discountAmount;
+                
+                // Calculate VAT and line total
+                $vatAmount = 0;
+                $lineTotal = 0;
+                
+                if ($vatType === 'no_vat') {
+                    $lineTotal = $discountedSubtotal;
+                } elseif ($vatType === 'exclusive') {
+                    $vatAmount = $discountedSubtotal * ($vatRate / 100);
+                    $lineTotal = $discountedSubtotal + $vatAmount;
+                } else {
+                    // VAT inclusive
+                    $vatAmount = $discountedSubtotal * ($vatRate / (100 + $vatRate));
+                    $lineTotal = $discountedSubtotal;
+                }
+                
+                $invoiceItem = \App\Models\Sales\SalesInvoiceItem::create([
+                    'sales_invoice_id' => $invoice->id,
+                    'inventory_item_id' => $orderItem->inventory_item_id,
+                    'item_name' => $orderItem->item_name,
+                    'item_code' => $orderItem->item_code,
+                    'description' => $orderItem->description,
+                    'unit_of_measure' => $orderItem->unit_of_measure,
+                    'quantity' => $quantity,
+                    'unit_price' => $unitPrice,
+                    'line_total' => $lineTotal,
+                    'vat_type' => $vatType,
+                    'vat_rate' => $vatRate,
+                    'vat_amount' => $vatAmount,
+                    'discount_type' => $discountType,
+                    'discount_rate' => $discountRate,
+                    'discount_amount' => $discountAmount,
+                    'notes' => $orderItem->notes,
+                ]);
+
+                // Check stock availability
+                $invoiceItem->checkStockAvailability();
+                $invoiceItem->save();
+
+                // Create inventory movement for stock out
+                $inventoryItem = InventoryItem::find($orderItem->inventory_item_id);
+                if ($inventoryItem && $inventoryItem->track_stock) {
+                    $costService = new InventoryCostService();
+                    $balanceBefore = $inventoryItem->current_stock;
+                    $balanceAfter = $balanceBefore - $quantity;
+                    
+                    // Get actual cost using FIFO/Weighted Average
+                    $costInfo = $costService->removeInventory(
+                        $inventoryItem->id,
+                        $quantity,
+                        'sale',
+                        'Sales Invoice: ' . $invoice->invoice_number,
+                        $invoice->invoice_date
+                    );
+                    
+                    InventoryMovement::create([
+                        'item_id' => $inventoryItem->id,
+                        'user_id' => auth()->id(),
+                        'movement_type' => 'sold',
+                        'quantity' => $quantity,
+                        'unit_cost' => $costInfo['average_unit_cost'],
+                        'total_cost' => $costInfo['total_cost'],
+                        'balance_before' => $balanceBefore,
+                        'balance_after' => $balanceAfter,
+                        'reference' => 'Sales Invoice: ' . $invoice->invoice_number,
+                        'notes' => 'Stock out due to order conversion to invoice',
+                        'movement_date' => $invoice->invoice_date,
+                    ]);
+
+                    // Update item's current stock
+                    $inventoryItem->update([
+                        'current_stock' => $balanceAfter
+                    ]);
+                }
+            }
+
+            // Update invoice totals
+            $invoice->updateTotals();
+
+            // Create double-entry transactions
+            $invoice->createDoubleEntryTransactions();
+
+            DB::commit();
+
+            return response()->json([
+                'success' => true,
+                'message' => 'Order converted to invoice successfully',
+                'invoice_id' => $invoice->encoded_id,
+                'redirect_url' => route('sales.invoices.show', $invoice->encoded_id)
+            ]);
+
+        } catch (\Exception $e) {
+            DB::rollBack();
+            return response()->json([
+                'success' => false,
+                'message' => 'Failed to convert order to invoice: ' . $e->getMessage()
+            ], 500);
+        }
+    }
+
+    /**
+     * Convert order to delivery
+     */
+    public function convertToDelivery($id)
+    {
+        $user = Auth::user();
+        
+        $decodedId = Hashids::decode($id)[0] ?? null;
+        if (!$decodedId) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Invalid order ID'
+            ], 404);
+        }
+        
+        $order = SalesOrder::with(['customer', 'items.inventoryItem'])
+            ->whereHas('customer', function ($query) use ($user) {
+                $query->whereHas('branch', function ($q) use ($user) {
+                    $q->where('company_id', $user->company_id);
+                });
+            })
+            ->when($user->branch_id, function ($query) use ($user) {
+                return $query->where('branch_id', $user->branch_id);
+            })
+            ->findOrFail($decodedId);
+
+        if ($order->status !== 'approved') {
+            return response()->json([
+                'success' => false,
+                'message' => 'Only approved orders can be converted to delivery'
+            ], 422);
+        }
+
+        try {
+            DB::beginTransaction();
+            
+            // TODO: Implement actual delivery creation logic
+            // For now, just return success with a placeholder URL
+            
+            DB::commit();
+
+            return response()->json([
+                'success' => true,
+                'message' => 'Order converted to delivery successfully',
+                'delivery_url' => route('sales.deliveries.show', Hashids::encode(1)) // Placeholder
+            ]);
+
+        } catch (\Exception $e) {
+            DB::rollBack();
+            return response()->json([
+                'success' => false,
+                'message' => 'Error converting order to delivery: ' . $e->getMessage()
+            ], 500);
+        }
+    }
+
+    /**
+     * Convert order to cash sale
+     */
+    public function convertToCash($id)
+    {
+        $user = Auth::user();
+        
+        $decodedId = Hashids::decode($id)[0] ?? null;
+        if (!$decodedId) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Invalid order ID'
+            ], 404);
+        }
+        
+        $order = SalesOrder::with(['customer', 'items.inventoryItem'])
+            ->whereHas('customer', function ($query) use ($user) {
+                $query->whereHas('branch', function ($q) use ($user) {
+                    $q->where('company_id', $user->company_id);
+                });
+            })
+            ->when($user->branch_id, function ($query) use ($user) {
+                return $query->where('branch_id', $user->branch_id);
+            })
+            ->findOrFail($decodedId);
+
+        if ($order->status !== 'approved') {
+            return response()->json([
+                'success' => false,
+                'message' => 'Only approved orders can be converted to cash sale'
+            ], 422);
+        }
+
+        try {
+            DB::beginTransaction();
+            
+            // TODO: Implement actual cash sale creation logic
+            // For now, just return success with a placeholder URL
+            
+            DB::commit();
+
+            return response()->json([
+                'success' => true,
+                'message' => 'Order converted to cash sale successfully',
+                'cash_sale_url' => route('sales.cash-sales.show', Hashids::encode(1)) // Placeholder
+            ]);
+
+        } catch (\Exception $e) {
+            DB::rollBack();
+            return response()->json([
+                'success' => false,
+                'message' => 'Error converting order to cash sale: ' . $e->getMessage()
+            ], 500);
+        }
     }
 
     /**

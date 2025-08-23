@@ -174,53 +174,85 @@ $(document).ready(function() {
     window.refreshOrdersTable = refreshTable;
     
     function deleteOrder(id, name) {
-        if (!confirm(`Are you sure you want to delete order "${name}"? This action cannot be undone.`)) {
-            return;
-        }
-
-        $.ajax({
-            url: '{{ url("sales/orders") }}/' + id,
-            type: 'DELETE',
-            data: {
-                _token: '{{ csrf_token() }}'
-            },
-            success: function(response) {
-                if (response.success) {
-                    alert('Order deleted successfully');
-                    table.ajax.reload(); // Reload DataTable
-                } else {
-                    alert('Error: ' + response.message);
+        Swal.fire({
+            title: 'Move to Trash?',
+            text: `Are you sure you want to move order "${name}" to trash? You can restore it later.`,
+            icon: 'warning',
+            showCancelButton: true,
+            confirmButtonColor: '#d33',
+            cancelButtonColor: '#3085d6',
+            confirmButtonText: 'Yes, move to trash!',
+            cancelButtonText: 'Cancel'
+        }).then((result) => {
+            if (!result.isConfirmed) return;
+            
+            $.ajax({
+                url: '{{ route("sales.orders.destroy", ":id") }}'.replace(':id', id),
+                type: 'DELETE',
+                data: {
+                    _token: '{{ csrf_token() }}'
+                },
+                success: function(response) {
+                    if (response.success) {
+                        Swal.fire({
+                            title: 'Moved to Trash!',
+                            text: 'Order has been moved to trash successfully.',
+                            icon: 'success',
+                            timer: 2000,
+                            showConfirmButton: false
+                        }).then(() => {
+                            table.ajax.reload(); // Reload DataTable
+                        });
+                    } else {
+                        Swal.fire('Error', response.message || 'Failed to move order to trash', 'error');
+                    }
+                },
+                error: function(xhr) {
+                    console.error('AJAX Error:', xhr);
+                    Swal.fire('Error', 'Error moving order to trash. Please try again.', 'error');
                 }
-            },
-            error: function(xhr) {
-                alert('Error deleting order. Please try again.');
-            }
+            });
         });
     }
 
     function approveOrder(id) {
-        if (!confirm('Are you sure you want to approve this order?')) {
-            return;
-        }
-
-        $.ajax({
-            url: '{{ url("sales/orders") }}/' + id + '/status',
-            type: 'PATCH',
-            data: {
-                _token: '{{ csrf_token() }}',
-                status: 'approved'
-            },
-            success: function(response) {
-                if (response.success) {
-                    alert('Order approved successfully');
-                    table.ajax.reload();
-                } else {
-                    alert('Error: ' + response.message);
+        Swal.fire({
+            title: 'Are you sure?',
+            text: 'Are you sure you want to approve this order?',
+            icon: 'question',
+            showCancelButton: true,
+            confirmButtonText: 'Yes, approve it!',
+            cancelButtonText: 'Cancel'
+        }).then((result) => {
+            if (!result.isConfirmed) return;
+            
+            $.ajax({
+                url: '{{ route("sales.orders.update-status", ":id") }}'.replace(':id', id),
+                type: 'PATCH',
+                data: {
+                    _token: '{{ csrf_token() }}',
+                    status: 'approved'
+                },
+                success: function(response) {
+                    if (response.success) {
+                        Swal.fire({
+                            title: 'Approved!',
+                            text: 'Order has been approved successfully.',
+                            icon: 'success',
+                            timer: 2000,
+                            showConfirmButton: false
+                        }).then(() => {
+                            table.ajax.reload();
+                        });
+                    } else {
+                        Swal.fire('Error', response.message || 'Failed to approve order', 'error');
+                    }
+                },
+                error: function(xhr) {
+                    console.error('AJAX Error:', xhr);
+                    Swal.fire('Error', 'Error approving order. Please try again.', 'error');
                 }
-            },
-            error: function(xhr) {
-                alert('Error approving order. Please try again.');
-            }
+            });
         });
     }
 

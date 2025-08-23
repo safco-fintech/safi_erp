@@ -20,7 +20,13 @@
             <div class="card-body">
                 <form action="{{ route('cash_deposits.withdrawStore') }}" method="POST">
                     @csrf
-                    <input type="hidden" name="collateral_id" value="{{ Hashids::encode($collateral->id) }}" />
+                    @if(isset($deposit))
+                        <input type="hidden" name="deposit_id" value="{{ Hashids::encode($deposit->id) }}" />
+                        <input type="hidden" name="withdrawal_type" value="single_deposit" />
+                    @else
+                        <input type="hidden" name="customer_id" value="{{ Hashids::encode($customer->id) }}" />
+                        <input type="hidden" name="withdrawal_type" value="total_balance" />
+                    @endif
 
                     <div class="row">
                         <div class="col-md-6 mb-3">
@@ -55,7 +61,7 @@
                         <div class="col-md-6 mb-3">
                             <label for="amount" class="form-label">Amount</label>
                             <div class="input-group">
-                                <span class="input-group-text">$</span>
+                                <span class="input-group-text">TSHS</span>
                                 <input type="number"
                                     class="form-control"
                                     id="amount"
@@ -63,11 +69,14 @@
                                     value="{{ old('amount') }}"
                                     step="0.01"
                                     min="0.01"
-                                    max="{{ $collateral->amount }}"
+                                    max="{{ isset($deposit) ? $deposit->amount : $totalBalance }}"
                                     placeholder="0"
                                     required>
                             </div>
-                            <small class="form-text text-muted">Available collateral: TSHS:{{ number_format($collateral->amount, 2) }}</small>
+                            <small class="form-text text-muted">Available deposit: <span class="text-primary cursor-pointer" id="select-full-amount" style="cursor: pointer; text-decoration: underline;">TSHS {{ number_format(isset($deposit) ? $deposit->amount : $totalBalance, 2) }}</span></small>
+                            @if(isset($totalBalance) && $cashDeposits->count() > 1)
+                                <small class="form-text text-info">Total balance across {{ $cashDeposits->count() }} deposit account(s)</small>
+                            @endif
                             @error('amount')
                             <span class="text-danger">{{ $message }}</span>
                             @enderror
@@ -122,15 +131,27 @@
             }
         });
 
-        // Validate amount doesn't exceed available collateral
+                    // Validate amount doesn't exceed available deposit
         $('#amount').on('change', function() {
             let amount = parseFloat($(this).val()) || 0;
-            let available = parseFloat('{{ $collateral->amount ?? 0 }}');
+            let available = parseFloat('{{ isset($deposit) ? $deposit->amount : ($totalBalance ?? 0) }}');
             
             if (amount > available) {
-                alert('Withdrawal amount cannot exceed available collateral amount.');
+                alert('Withdrawal amount cannot exceed available deposit amount.');
                 $(this).val(available.toFixed(2));
             }
+        });
+
+        // Auto-select full amount when clicking on available deposit text
+        $('#select-full-amount').on('click', function() {
+            let available = parseFloat('{{ isset($deposit) ? $deposit->amount : ($totalBalance ?? 0) }}');
+            $('#amount').val(available.toFixed(2));
+            
+            // Show a brief feedback
+            $(this).addClass('text-success').removeClass('text-primary');
+            setTimeout(() => {
+                $(this).removeClass('text-success').addClass('text-primary');
+            }, 500);
         });
     });
 </script>

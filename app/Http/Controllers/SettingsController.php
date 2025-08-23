@@ -666,11 +666,54 @@ class SettingsController extends Controller
             ->orderBy('account_name')
             ->get();
 
+        $vatAccounts = ChartAccount::with('accountClassGroup.accountClass')
+            ->whereHas('accountClassGroup.accountClass', function($q) {
+                $q->whereIn('name', ['Liabilities']);
+            })
+            ->orderBy('account_name')
+            ->get();
+
+        $withholdingTaxAccounts = ChartAccount::with('accountClassGroup.accountClass')
+            ->whereHas('accountClassGroup.accountClass', function($q) {
+                $q->whereIn('name', ['Liabilities']);
+            })
+            ->orderBy('account_name')
+            ->get();
+
+        $withholdingTaxExpenseAccounts = ChartAccount::with('accountClassGroup.accountClass')
+            ->whereHas('accountClassGroup.accountClass', function($q) {
+                $q->whereIn('name', ['Expenses']);
+            })
+            ->orderBy('account_name')
+            ->get();
+
+        $purchasePayableAccounts = ChartAccount::with('accountClassGroup.accountClass')
+            ->whereHas('accountClassGroup.accountClass', function($q) {
+                $q->whereIn('name', ['Liabilities']);
+            })
+            ->orderBy('account_name')
+            ->get();
+
+        $discountAccounts = ChartAccount::with('accountClassGroup.accountClass')
+            ->whereHas('accountClassGroup.accountClass', function($q) {
+                $q->whereIn('name', ['Expenses']);
+            })
+            ->orderBy('account_name')
+            ->get();
+
+        $discountIncomeAccounts = ChartAccount::with('accountClassGroup.accountClass')
+            ->whereHas('accountClassGroup.accountClass', function($q) {
+                $q->whereIn('name', ['Revenue', 'Income']);
+            })
+            ->orderBy('account_name')
+            ->get();
+
         // Get current settings from system_settings table
         $currentSettings = [
             'low_stock_threshold' => \App\Models\SystemSetting::where('key', 'inventory_low_stock_threshold')->value('value') ?? 10,
             'auto_reorder_point' => \App\Models\SystemSetting::where('key', 'inventory_auto_reorder_point')->value('value') ?? 5,
             'default_unit' => \App\Models\SystemSetting::where('key', 'inventory_default_unit')->value('value') ?? 'pieces',
+            'cost_method' => \App\Models\SystemSetting::where('key', 'inventory_cost_method')->value('value') ?? 'fifo',
             'barcode_prefix' => \App\Models\SystemSetting::where('key', 'inventory_barcode_prefix')->value('value') ?? 'INV',
             'enable_batch_tracking' => \App\Models\SystemSetting::where('key', 'inventory_enable_batch_tracking')->value('value') ?? true,
             'enable_expiry_tracking' => \App\Models\SystemSetting::where('key', 'inventory_enable_expiry_tracking')->value('value') ?? true,
@@ -680,6 +723,13 @@ class SettingsController extends Controller
             'default_sales_account' => \App\Models\SystemSetting::where('key', 'inventory_default_sales_account')->value('value'),
             'default_cost_account' => \App\Models\SystemSetting::where('key', 'inventory_default_cost_account')->value('value'),
             'default_opening_balance_account' => \App\Models\SystemSetting::where('key', 'inventory_default_opening_balance_account')->value('value'),
+            'default_vat_account' => \App\Models\SystemSetting::where('key', 'inventory_default_vat_account')->value('value'),
+            'default_withholding_tax_account' => \App\Models\SystemSetting::where('key', 'inventory_default_withholding_tax_account')->value('value'),
+            'default_withholding_tax_expense_account' => \App\Models\SystemSetting::where('key', 'inventory_default_withholding_tax_expense_account')->value('value'),
+            'default_purchase_payable_account' => \App\Models\SystemSetting::where('key', 'inventory_default_purchase_payable_account')->value('value'),
+            'default_discount_account' => \App\Models\SystemSetting::where('key', 'inventory_default_discount_account')->value('value'),
+            'default_discount_income_account' => \App\Models\SystemSetting::where('key', 'inventory_default_discount_income_account')->value('value'),
+            'default_is_withholding_receivable' => \App\Models\SystemSetting::where('key', 'inventory_default_is_withholding_receivable')->value('value') ?? false,
         ];
 
         return view('settings.inventory.index', compact(
@@ -687,6 +737,12 @@ class SettingsController extends Controller
             'salesAccounts', 
             'costAccounts', 
             'openingBalanceAccounts',
+            'vatAccounts',
+            'withholdingTaxAccounts',
+            'withholdingTaxExpenseAccounts',
+            'purchasePayableAccounts',
+            'discountAccounts',
+            'discountIncomeAccounts',
             'currentSettings'
         ));
     }
@@ -700,6 +756,7 @@ class SettingsController extends Controller
             'low_stock_threshold' => 'required|numeric|min:0',
             'auto_reorder_point' => 'required|numeric|min:0',
             'default_unit' => 'required|string|max:50',
+            'cost_method' => 'required|in:fifo,weighted_average',
             'barcode_prefix' => 'nullable|string|max:10',
             'enable_batch_tracking' => 'boolean',
             'enable_expiry_tracking' => 'boolean',
@@ -709,6 +766,13 @@ class SettingsController extends Controller
             'default_sales_account' => 'required|exists:chart_accounts,id',
             'default_cost_account' => 'required|exists:chart_accounts,id',
             'default_opening_balance_account' => 'required|exists:chart_accounts,id',
+            'default_vat_account' => 'nullable|exists:chart_accounts,id',
+            'default_withholding_tax_account' => 'nullable|exists:chart_accounts,id',
+            'default_withholding_tax_expense_account' => 'nullable|exists:chart_accounts,id',
+            'default_purchase_payable_account' => 'nullable|exists:chart_accounts,id',
+            'default_discount_account' => 'nullable|exists:chart_accounts,id',
+            'default_discount_income_account' => 'nullable|exists:chart_accounts,id',
+            'default_is_withholding_receivable' => 'nullable|boolean',
         ]);
 
         try {
@@ -734,6 +798,13 @@ class SettingsController extends Controller
                     'group' => 'inventory',
                     'label' => 'Default Unit',
                     'description' => 'Default unit of measure for inventory items'
+                ],
+                'inventory_cost_method' => [
+                    'value' => $request->cost_method,
+                    'type' => 'string',
+                    'group' => 'inventory',
+                    'label' => 'Cost Method',
+                    'description' => 'Inventory valuation method (FIFO or Weighted Average)'
                 ],
                 'inventory_barcode_prefix' => [
                     'value' => $request->barcode_prefix,
@@ -797,6 +868,55 @@ class SettingsController extends Controller
                     'group' => 'inventory',
                     'label' => 'Default Opening Balance Account',
                     'description' => 'Default chart account for opening balances'
+                ],
+                'inventory_default_vat_account' => [
+                    'value' => $request->default_vat_account,
+                    'type' => 'integer',
+                    'group' => 'inventory',
+                    'label' => 'Default VAT Account',
+                    'description' => 'Default chart account for VAT liability tracking'
+                ],
+                'inventory_default_withholding_tax_account' => [
+                    'value' => $request->default_withholding_tax_account,
+                    'type' => 'integer',
+                    'group' => 'inventory',
+                    'label' => 'Default Withholding Tax Account',
+                    'description' => 'Default chart account for withholding tax liability tracking'
+                ],
+                'inventory_default_withholding_tax_expense_account' => [
+                    'value' => $request->default_withholding_tax_expense_account,
+                    'type' => 'integer',
+                    'group' => 'inventory',
+                    'label' => 'Default Withholding Tax Expense Account',
+                    'description' => 'Default chart account for withholding tax expense tracking'
+                ],
+                'inventory_default_purchase_payable_account' => [
+                    'value' => $request->default_purchase_payable_account,
+                    'type' => 'integer',
+                    'group' => 'inventory',
+                    'label' => 'Default Purchase Payable Account',
+                    'description' => 'Default chart account for purchase payable tracking'
+                ],
+                'inventory_default_discount_account' => [
+                    'value' => $request->default_discount_account,
+                    'type' => 'integer',
+                    'group' => 'inventory',
+                    'label' => 'Default Discount Account',
+                    'description' => 'Default chart account for discount expense tracking'
+                ],
+                'inventory_default_discount_income_account' => [
+                    'value' => $request->default_discount_income_account,
+                    'type' => 'integer',
+                    'group' => 'inventory',
+                    'label' => 'Default Discount Income Account',
+                    'description' => 'Default chart account for discount income tracking'
+                ],
+                'inventory_default_is_withholding_receivable' => [
+                    'value' => $request->boolean('default_is_withholding_receivable', false),
+                    'type' => 'boolean',
+                    'group' => 'inventory',
+                    'label' => 'Default Withholding Tax Type',
+                    'description' => 'Default withholding tax type (receivable/payable)'
                 ],
             ];
 

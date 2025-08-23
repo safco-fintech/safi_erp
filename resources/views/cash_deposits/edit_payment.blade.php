@@ -8,8 +8,8 @@
         <x-breadcrumbs-with-icons :links="[
             ['label' => 'Dashboard', 'url' => route('dashboard'), 'icon' => 'bx bx-home'],
             ['label' => 'Customers', 'url' => route('customers.index'), 'icon' => 'bx bx-group'],
-            ['label' => 'Customer', 'url' => route('customers.show', Hashids::encode($collateral->customer_id)), 'icon' => 'bx bx-user'],
-            ['label' => 'Cash Deposit', 'url' => route('cash_deposits.show', Hashids::encode($collateral->id)), 'icon' => 'bx bx-money'],
+            ['label' => 'Customer', 'url' => route('customers.show', Hashids::encode($deposit->customer_id)), 'icon' => 'bx bx-user'],
+            ['label' => 'Cash Deposit', 'url' => route('cash_deposits.show', Hashids::encode($deposit->id)), 'icon' => 'bx bx-money'],
             ['label' => 'Edit Withdrawal', 'url' => '#', 'icon' => 'bx bx-edit']
         ]" />
         
@@ -86,9 +86,9 @@
                     </div>
 
                     <div class="row mt-4">
-                        @can('view cash collateral')
+                        @can('view cash deposit')
                         <div class="col-md-6">
-                            <a href="{{ route('cash_deposits.show', Hashids::encode($collateral->id)) }}" class="btn btn-secondary">
+                            <a href="{{ route('cash_deposits.show', Hashids::encode($deposit->id)) }}" class="btn btn-secondary">
                                 <i class="bx bx-arrow-back me-1"></i> Back
                             </a>
                         </div>

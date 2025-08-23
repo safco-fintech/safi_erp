@@ -15,6 +15,7 @@ class RolePermissionSeeder extends Seeder
         $permissions = [
             // Dashboard
             'view dashboard',
+            'view financial reports',
             
             // Settings
             'view settings',
@@ -180,6 +181,10 @@ class RolePermissionSeeder extends Seeder
             'edit sales order',
             'delete sales order',
             'approve sales order',
+            'view sales invoices',
+            'create sales invoices',
+            'edit sales invoices',
+            'delete sales invoices',
             'view deliveries',
             'create delivery',
             'edit delivery',
@@ -187,7 +192,7 @@ class RolePermissionSeeder extends Seeder
             'manage delivery workflow',
             'view loan reports',
             'view customer reports',
-            'view transaction reports',
+            'view inventory reports',
             'view loan portfolio report',
             'view collection report',
             'view delinquency report',
@@ -347,6 +352,15 @@ class RolePermissionSeeder extends Seeder
             'create inventory movements',
             'edit inventory movements',
             'delete inventory movements',
+            'view inventory adjustments',
+            'create inventory adjustments',
+            'edit inventory adjustments',
+            'delete inventory adjustments',
+            'approve inventory adjustments',
+            'view inventory transfers',
+            'create inventory transfers',
+            'edit inventory transfers',
+            'delete inventory transfers',
             
             'delete role',
             'edit role',

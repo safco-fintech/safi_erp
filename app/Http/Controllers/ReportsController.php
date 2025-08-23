@@ -27,7 +27,7 @@ class ReportsController extends Controller
     {
         $user = Auth::user();
         
-        return view('reports.transactions', compact('user'));
+        return view('reports.inventory', compact('user'));
     }
 
     public function sales()
@@ -35,5 +35,12 @@ class ReportsController extends Controller
         $user = Auth::user();
         
         return view('reports.sales', compact('user'));
+    }
+
+    public function accounting()
+    {
+        $user = Auth::user();
+        
+        return view('reports.accounting', compact('user'));
     }
 } 

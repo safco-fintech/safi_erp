@@ -86,7 +86,7 @@
                             @endcan
 
                             <!-- Movements Management -->
-                            @can('manage inventory movements')
+                            @can('view inventory adjustments')
                             <div class="col-md-6 col-lg-4 mb-4">
                                 <div class="card border-warning position-relative">
                                     <div class="card-body text-center">
@@ -102,6 +102,49 @@
                                         <p class="card-text">Track stock movements, receipts, and adjustments.</p>
                                         <a href="{{ route('inventory.movements.index') }}" class="btn btn-warning">
                                             <i class="bx bx-transfer-alt me-1"></i> Manage Movements
+                                        </a>
+                                    </div>
+                                </div>
+                            </div>
+                            @endcan
+
+                            <!-- Adjustments Management -->
+                            @can('manage inventory movements')
+                            <div class="col-md-6 col-lg-4 mb-4">
+                                <div class="card border-danger position-relative">
+                                    <div class="card-body text-center">
+                                        <!-- Count Badge -->
+                                        <span class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger">
+                                            {{ $adjustmentsCount ?? 0 }}
+                                            <span class="visually-hidden">adjustments count</span>
+                                        </span>
+                                        <div class="mb-3">
+                                            <i class="bx bx-adjust fs-1 text-danger"></i>
+                                        </div>
+                                        <h5 class="card-title">Stock Adjustments</h5>
+                                        <p class="card-text">Make inventory adjustments and corrections.</p>
+                                        @can('create inventory adjustments')
+                                        <a href="{{ route('inventory.movements.create') }}?defaultMovementType=adjustment_in" class="btn btn-danger">
+                                            <i class="bx bx-adjust me-1"></i> Make Adjustment
+                                        </a>
+                                        @endcan
+                                    </div>
+                                </div>
+                            </div>
+                            @endcan
+
+                            <!-- Transfers Management -->
+                            @can('view inventory adjustments')
+                            <div class="col-md-6 col-lg-4 mb-4">
+                                <div class="card border-info position-relative">
+                                    <div class="card-body text-center">
+                                        <div class="mb-3">
+                                            <i class="bx bx-transfer fs-1 text-info"></i>
+                                        </div>
+                                        <h5 class="card-title">Branch Transfers</h5>
+                                        <p class="card-text">Transfer items between branches.</p>
+                                        <a href="{{ route('inventory.transfers.index') }}" class="btn btn-info">
+                                            <i class="bx bx-list-ul me-1"></i> Manage Transfers
                                         </a>
                                     </div>
                                 </div>
@@ -125,29 +168,6 @@
                                         <p class="card-text">Manage warehouse locations and storage areas.</p>
                                         <a href="{{ route('settings.inventory.locations.index') }}" class="btn btn-info">
                                             <i class="bx bx-map-pin me-1"></i> Manage Locations
-                                        </a>
-                                    </div>
-                                </div>
-                            </div>
-                            @endcan
-
-                            <!-- Stock Reports -->
-                            @can('view inventory reports')
-                            <div class="col-md-6 col-lg-4 mb-4">
-                                <div class="card border-danger position-relative">
-                                    <div class="card-body text-center">
-                                        <!-- Count Badge -->
-                                        <span class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger">
-                                            <i class="bx bx-chart"></i>
-                                            <span class="visually-hidden">reports</span>
-                                        </span>
-                                        <div class="mb-3">
-                                            <i class="bx bx-bar-chart fs-1 text-danger"></i>
-                                        </div>
-                                        <h5 class="card-title">Stock Reports</h5>
-                                        <p class="card-text">Generate stock reports and inventory analytics.</p>
-                                        <a href="#" class="btn btn-danger" onclick="alert('Stock reports feature coming soon!')">
-                                            <i class="bx bx-chart me-1"></i> View Reports
                                         </a>
                                     </div>
                                 </div>
@@ -206,12 +226,36 @@
                                                         <td>
                                                             <strong>{{ $movement->item->name }}</strong>
                                                             <br>
-                                                            <small class="text-muted">{{ $movement->item->sku }}</small>
+                                                            <small class="text-muted">{{ $movement->item->code }}</small>
                                                         </td>
-                                                        <td>{!! $movement->movement_type_badge !!}</td>
                                                         <td>
-                                                            <span class="fw-bold">{{ $movement->quantity }}</span>
-                                                            {{ $movement->item->unit ?? 'units' }}
+                                                            @php
+                                                                $typeClasses = [
+                                                                    'inventory_in' => 'bg-primary',
+                                                                    'transfer_in' => 'bg-success',
+                                                                    'transfer_out' => 'bg-info',
+                                                                    'sold' => 'bg-danger',
+                                                                    'purchased' => 'bg-success',
+                                                                    'adjustment_in' => 'bg-warning',
+                                                                    'adjustment_out' => 'bg-secondary'
+                                                                ];
+                                                                $typeLabels = [
+                                                                    'inventory_in' => 'Inventory In',
+                                                                    'transfer_in' => 'Transfer In',
+                                                                    'transfer_out' => 'Transfer Out',
+                                                                    'sold' => 'Sold',
+                                                                    'purchased' => 'Purchased',
+                                                                    'adjustment_in' => 'Adjustment In',
+                                                                    'adjustment_out' => 'Adjustment Out'
+                                                                ];
+                                                            @endphp
+                                                            <span class="badge {{ $typeClasses[$movement->movement_type] ?? 'bg-secondary' }}">
+                                                                {{ $typeLabels[$movement->movement_type] ?? ucfirst($movement->movement_type) }}
+                                                            </span>
+                                                        </td>
+                                                        <td>
+                                                            <span class="fw-bold">{{ number_format($movement->quantity, 2) }}</span>
+                                                            {{ $movement->item->unit_of_measure ?? 'units' }}
                                                         </td>
                                                         <td>{{ $movement->user->name }}</td>
                                                         <td>{{ $movement->created_at->format('M j, Y H:i') }}</td>

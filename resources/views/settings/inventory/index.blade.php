@@ -20,6 +20,18 @@
                     <div class="card-body">
                         <h4 class="card-title mb-4">Configure Inventory Management Settings</h4>
 
+                        @php
+                            $costMethod = \App\Models\SystemSetting::where('key', 'inventory_cost_method')->value('value');
+                        @endphp
+
+                        @if(!$costMethod)
+                        <div class="alert alert-warning alert-dismissible fade show" role="alert">
+                            <i class="bx bx-exclamation-triangle me-2"></i>
+                            <strong>Important:</strong> You must set your preferred cost method (FIFO or Weighted Average Cost) before you can perform any inventory operations. This setting cannot be changed once set.
+                            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+                        </div>
+                        @endif
+
                         @if(session('success'))
                         <div class="alert alert-success alert-dismissible fade show" role="alert">
                             <i class="bx bx-check-circle me-2"></i>
@@ -92,6 +104,15 @@
                                                        name="default_location" value="{{ old('default_location', $currentSettings['default_location']) }}" 
                                                        maxlength="100">
                                                 <small class="text-muted">Default location for new inventory items</small>
+                                            </div>
+
+                                            <div class="mb-3">
+                                                <label for="cost_method" class="form-label">Cost Method</label>
+                                                <select class="form-select" id="cost_method" name="cost_method" required>
+                                                    <option value="fifo" {{ old('cost_method', $currentSettings['cost_method']) == 'fifo' ? 'selected' : '' }}>FIFO (First In, First Out)</option>
+                                                    <option value="weighted_average" {{ old('cost_method', $currentSettings['cost_method']) == 'weighted_average' ? 'selected' : '' }}>Weighted Average Cost</option>
+                                                </select>
+                                                <small class="text-muted">Method for calculating inventory cost. <strong>Note:</strong> This setting cannot be changed once set.</small>
                                             </div>
                                         </div>
                                     </div>
@@ -221,6 +242,120 @@
                                                     </div>
                                                 </div>
                                             </div>
+
+                                            <!-- Withholding Tax Settings -->
+                                            <div class="row mt-3">
+                                                <div class="col-12">
+                                                    <h6 class="text-primary mb-3">
+                                                        <i class="bx bx-receipt me-2"></i>Withholding Tax Settings
+                                                    </h6>
+                                                </div>
+                                            </div>
+
+                                            <div class="row">
+                                                <div class="col-md-6">
+                                                    <div class="mb-3">
+                                                        <label for="default_vat_account" class="form-label">Default VAT Account</label>
+                                                        <select class="form-select" id="default_vat_account" name="default_vat_account">
+                                                            <option value="">Select VAT Account (Liabilities)</option>
+                                                            @foreach($vatAccounts as $account)
+                                                            <option value="{{ $account->id }}" {{ old('default_vat_account', $currentSettings['default_vat_account'] ?? '') == $account->id ? 'selected' : '' }}>
+                                                                {{ $account->account_code }} - {{ $account->account_name }}
+                                                            </option>
+                                                            @endforeach
+                                                        </select>
+                                                        <small class="text-muted">Account used for VAT liability tracking</small>
+                                                    </div>
+
+                                                    <div class="mb-3">
+                                                        <label for="default_withholding_tax_account" class="form-label">Default Withholding Tax Account</label>
+                                                        <select class="form-select" id="default_withholding_tax_account" name="default_withholding_tax_account">
+                                                            <option value="">Select Withholding Tax Account (Liabilities)</option>
+                                                            @foreach($withholdingTaxAccounts as $account)
+                                                            <option value="{{ $account->id }}" {{ old('default_withholding_tax_account', $currentSettings['default_withholding_tax_account'] ?? '') == $account->id ? 'selected' : '' }}>
+                                                                {{ $account->account_code }} - {{ $account->account_name }}
+                                                            </option>
+                                                            @endforeach
+                                                        </select>
+                                                        <small class="text-muted">Account used for withholding tax liability tracking</small>
+                                                    </div>
+
+                                                    <div class="mb-3">
+                                                        <label for="default_withholding_tax_expense_account" class="form-label">Default Withholding Tax Expense Account</label>
+                                                        <select class="form-select" id="default_withholding_tax_expense_account" name="default_withholding_tax_expense_account">
+                                                            <option value="">Select Withholding Tax Expense Account (Expenses)</option>
+                                                            @foreach($withholdingTaxExpenseAccounts as $account)
+                                                            <option value="{{ $account->id }}" {{ old('default_withholding_tax_expense_account', $currentSettings['default_withholding_tax_expense_account'] ?? '') == $account->id ? 'selected' : '' }}>
+                                                                {{ $account->account_code }} - {{ $account->account_name }}
+                                                            </option>
+                                                            @endforeach
+                                                        </select>
+                                                        <small class="text-muted">Account used for withholding tax expense tracking</small>
+                                                    </div>
+                                                </div>
+
+                                                <div class="col-md-6">
+                                                    <div class="mb-3">
+                                                        <label for="default_purchase_payable_account" class="form-label">Default Purchase Payable Account</label>
+                                                        <select class="form-select" id="default_purchase_payable_account" name="default_purchase_payable_account">
+                                                            <option value="">Select Purchase Payable Account (Liabilities)</option>
+                                                            @foreach($purchasePayableAccounts as $account)
+                                                            <option value="{{ $account->id }}" {{ old('default_purchase_payable_account', $currentSettings['default_purchase_payable_account'] ?? '') == $account->id ? 'selected' : '' }}>
+                                                                {{ $account->account_code }} - {{ $account->account_name }}
+                                                            </option>
+                                                            @endforeach
+                                                        </select>
+                                                        <small class="text-muted">Account used for purchase payable tracking</small>
+                                                    </div>
+
+                                                    <div class="mb-3">
+                                                        <label for="default_discount_account" class="form-label">Default Discount Account</label>
+                                                        <select class="form-select" id="default_discount_account" name="default_discount_account">
+                                                            <option value="">Select Discount Account (Expenses)</option>
+                                                            @foreach($discountAccounts as $account)
+                                                            <option value="{{ $account->id }}" {{ old('default_discount_account', $currentSettings['default_discount_account'] ?? '') == $account->id ? 'selected' : '' }}>
+                                                                {{ $account->account_code }} - {{ $account->account_name }}
+                                                            </option>
+                                                            @endforeach
+                                                        </select>
+                                                        <small class="text-muted">Account used for discount expense tracking</small>
+                                                    </div>
+
+                                                    <div class="mb-3">
+                                                        <label for="default_discount_income_account" class="form-label">Default Discount Income Account</label>
+                                                        <select class="form-select" id="default_discount_income_account" name="default_discount_income_account">
+                                                            <option value="">Select Discount Income Account (Revenue)</option>
+                                                            @foreach($discountIncomeAccounts as $account)
+                                                            <option value="{{ $account->id }}" {{ old('default_discount_income_account', $currentSettings['default_discount_income_account'] ?? '') == $account->id ? 'selected' : '' }}>
+                                                                {{ $account->account_code }} - {{ $account->account_name }}
+                                                            </option>
+                                                            @endforeach
+                                                        </select>
+                                                        <small class="text-muted">Account used for discount income tracking</small>
+                                                    </div>
+                                                </div>
+                                            </div>
+
+                                            <div class="row">
+                                                <div class="col-md-6">
+                                                    <div class="mb-3">
+                                                        <label class="form-label">Default Withholding Tax Type</label>
+                                                        <div class="form-check">
+                                                            <input class="form-check-input" type="radio" name="default_is_withholding_receivable" id="default_withholding_payable" value="0" {{ old('default_is_withholding_receivable', $currentSettings['default_is_withholding_receivable'] ?? false) == false ? 'checked' : '' }}>
+                                                            <label class="form-check-label" for="default_withholding_payable">
+                                                                Payable (We pay withholding tax)
+                                                            </label>
+                                                        </div>
+                                                        <div class="form-check">
+                                                            <input class="form-check-input" type="radio" name="default_is_withholding_receivable" id="default_withholding_receivable" value="1" {{ old('default_is_withholding_receivable', $currentSettings['default_is_withholding_receivable'] ?? false) == true ? 'checked' : '' }}>
+                                                            <label class="form-check-label" for="default_withholding_receivable">
+                                                                Receivable (We receive withholding tax)
+                                                            </label>
+                                                        </div>
+                                                        <small class="text-muted">Default withholding tax type for new inventory items</small>
+                                                    </div>
+                                                </div>
+                                            </div>
                                         </div>
                                     </div>
                                 </div>
@@ -302,6 +437,7 @@ function setDefaults(type) {
             document.getElementById('low_stock_threshold').value = 5;
             document.getElementById('auto_reorder_point').value = 2;
             document.getElementById('default_unit').value = 'pieces';
+            document.getElementById('cost_method').value = 'fifo';
             document.getElementById('barcode_prefix').value = 'RTL';
             document.getElementById('enable_batch_tracking').checked = false;
             document.getElementById('enable_expiry_tracking').checked = true;
@@ -316,6 +452,7 @@ function setDefaults(type) {
             document.getElementById('low_stock_threshold').value = 20;
             document.getElementById('auto_reorder_point').value = 10;
             document.getElementById('default_unit').value = 'boxes';
+            document.getElementById('cost_method').value = 'fifo';
             document.getElementById('barcode_prefix').value = 'WHS';
             document.getElementById('enable_batch_tracking').checked = true;
             document.getElementById('enable_expiry_tracking').checked = true;
@@ -330,6 +467,7 @@ function setDefaults(type) {
             document.getElementById('low_stock_threshold').value = 50;
             document.getElementById('auto_reorder_point').value = 25;
             document.getElementById('default_unit').value = 'pieces';
+            document.getElementById('cost_method').value = 'weighted_average';
             document.getElementById('barcode_prefix').value = 'MFG';
             document.getElementById('enable_batch_tracking').checked = true;
             document.getElementById('enable_expiry_tracking').checked = true;
@@ -366,6 +504,7 @@ function resetForm() {
             document.getElementById('low_stock_threshold').value = 10;
             document.getElementById('auto_reorder_point').value = 5;
             document.getElementById('default_unit').value = 'pieces';
+            document.getElementById('cost_method').value = 'fifo';
             document.getElementById('barcode_prefix').value = 'INV';
             document.getElementById('enable_batch_tracking').checked = true;
             document.getElementById('enable_expiry_tracking').checked = true;
@@ -380,6 +519,25 @@ function resetForm() {
         }
     });
 }
+
+// Disable cost method field if it's already been set
+document.addEventListener('DOMContentLoaded', function() {
+    const costMethodField = document.getElementById('cost_method');
+    const currentCostMethod = '{{ $currentSettings['cost_method'] }}';
+    
+    // Check if cost method has been set (not the default 'fifo')
+    if (currentCostMethod && currentCostMethod !== 'fifo') {
+        costMethodField.disabled = true;
+        costMethodField.style.backgroundColor = '#f8f9fa';
+        costMethodField.style.cursor = 'not-allowed';
+        
+        // Add a note below the field
+        const note = document.createElement('small');
+        note.className = 'text-danger d-block mt-1';
+        note.innerHTML = '<i class="bx bx-info-circle me-1"></i>Cost method cannot be changed once set.';
+        costMethodField.parentNode.appendChild(note);
+    }
+});
 </script>
 @endpush
 

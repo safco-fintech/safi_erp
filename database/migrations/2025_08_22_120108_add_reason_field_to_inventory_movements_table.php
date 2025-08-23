@@ -11,8 +11,8 @@ return new class extends Migration
      */
     public function up(): void
     {
-        Schema::table('budgets', function (Blueprint $table) {
-            $table->text('description')->nullable()->after('year');
+        Schema::table('inventory_movements', function (Blueprint $table) {
+            $table->text('reason')->nullable()->after('reference');
         });
     }
 
@@ -21,8 +21,8 @@ return new class extends Migration
      */
     public function down(): void
     {
-        Schema::table('budgets', function (Blueprint $table) {
-            $table->dropColumn('description');
+        Schema::table('inventory_movements', function (Blueprint $table) {
+            $table->dropColumn('reason');
         });
     }
 };

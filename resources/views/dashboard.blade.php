@@ -102,9 +102,9 @@ use Vinkla\Hashids\Facades\Hashids;
                         <div class="card-body position-relative">
                             <div class="d-flex align-items-center">
                                 <div class="flex-grow-1">
-                                    <p class="mb-0 text-muted">Total Penalty</p>
+                                    <p class="mb-0 text-muted">Total Value of Inventory</p>
                                     <h4 class="font-weight-bold text-dark">
-                                        TZS {{ number_format($penaltyBalance, 2) }}
+                                        TZS 
                                     </h4>
                                     <p class="text-success mb-0 font-13">Penalty balance</p>
                                 </div>

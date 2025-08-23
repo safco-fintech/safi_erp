@@ -15,7 +15,7 @@ $isEdit = isset($customer);
 </div>
 @endif
 
-<form action="{{ $isEdit ? route('customers.update', $customer) : route('customers.store') }}"
+<form action="{{ $isEdit ? route('customers.update', \Vinkla\Hashids\Facades\Hashids::encode($customer->id)) : route('customers.store') }}"
       method="POST" enctype="multipart/form-data">
     @csrf
     @if($isEdit) @method('PUT') @endif
@@ -29,298 +29,95 @@ $isEdit = isset($customer);
                 </div>
                 <div class="card-body">
                     <div class="row">
-                        <div class="col-md-6 mb-3">
-                            <label class="form-label">Full Name <span class="text-danger">*</span></label>
-                            <input type="text" name="name" class="form-control @error('name') is-invalid @enderror"
-                                value="{{ old('name', $customer->name ?? '') }}" placeholder="Enter full name">
-                            @error('name') <div class="invalid-feedback">{{ $message }}</div> @enderror
-                        </div>
+        <div class="col-md-6 mb-3">
+            <label class="form-label">Full Name <span class="text-danger">*</span></label>
+            <input type="text" name="name" class="form-control @error('name') is-invalid @enderror"
+                value="{{ old('name', $customer->name ?? '') }}" placeholder="Enter full name">
+            @error('name') <div class="invalid-feedback">{{ $message }}</div> @enderror
+        </div>
 
-                        <div class="col-md-6 mb-3">
-                            <label for="sex" class="form-label">Sex <span class="text-danger">*</span></label>
-                            <select name="sex" id="sex" class="form-control @error('sex') is-invalid @enderror" required>
-                                <option value="">-- Select Sex --</option>
-                                <option value="M" {{ old('sex', $customer->sex ?? '') == 'M' ? 'selected' : '' }}>Male</option>
-                                <option value="F" {{ old('sex', $customer->sex ?? '') == 'F' ? 'selected' : '' }}>Female</option>
-                            </select>
-                            @error('sex') <div class="invalid-feedback">{{ $message }}</div> @enderror
-                        </div>
 
-                        <div class="col-md-6 mb-3">
-                            <label class="form-label">Date of Birth <span class="text-danger">*</span></label>
-                            <input type="date" name="dob" class="form-control @error('dob') is-invalid @enderror"
-                                value="{{ old('dob', isset($customer) && $customer->dob ? \Carbon\Carbon::parse($customer->dob)->format('Y-m-d') : '') }}">
-                            @error('dob') <div class="invalid-feedback">{{ $message }}</div> @enderror
-                        </div>
-
-                        <div class="col-md-6 mb-3">
-                            <label class="form-label">Category <span class="text-danger">*</span></label>
-                            <select name="category" class="form-select @error('category') is-invalid @enderror" required>
-                                <option value="">Select Category</option>
-                                <option value="Guarantor" {{ old('category', $customer->category ?? '') == 'Guarantor' ? 'selected' : '' }}>Guarantor</option>
-                                <option value="Borrower" {{ old('category', $customer->category ?? '') == 'Borrower' ? 'selected' : '' }}>Borrower</option>
-                            </select>
-                            @error('category') <div class="invalid-feedback">{{ $message }}</div> @enderror
-                        </div>
 
                         <div class="col-md-6 mb-3">
                             <label class="form-label">Phone Number <span class="text-danger">*</span></label>
-                            <input type="text" name="phone1" class="form-control @error('phone1') is-invalid @enderror"
-                                value="{{ old('phone1', $customer->phone1 ?? '') }}" placeholder="Enter phone number">
-                            @error('phone1') <div class="invalid-feedback">{{ $message }}</div> @enderror
+                            <input type="text" name="phone" class="form-control @error('phone') is-invalid @enderror"
+                                value="{{ old('phone', $customer->phone ?? '') }}" placeholder="Enter phone number">
+                            @error('phone') <div class="invalid-feedback">{{ $message }}</div> @enderror
                         </div>
 
                         <div class="col-md-6 mb-3">
-                            <label class="form-label">Alternative Phone Number</label>
-                            <input type="text" name="phone2" class="form-control @error('phone2') is-invalid @enderror"
-                                value="{{ old('phone2', $customer->phone2 ?? '') }}" placeholder="Enter alternative phone">
-                            @error('phone2') <div class="invalid-feedback">{{ $message }}</div> @enderror
+                            <label class="form-label">Email Address</label>
+                            <input type="email" name="email" class="form-control @error('email') is-invalid @enderror"
+                                value="{{ old('email', $customer->email ?? '') }}" placeholder="Enter email address">
+                            @error('email') <div class="invalid-feedback">{{ $message }}</div> @enderror
                         </div>
+
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">Credit Limit</label>
+                            <input type="number" name="credit_limit" class="form-control @error('credit_limit') is-invalid @enderror"
+                                value="{{ old('credit_limit', $customer->credit_limit ?? '') }}" placeholder="Enter credit limit" step="0.01" min="0">
+                            @error('credit_limit') <div class="invalid-feedback">{{ $message }}</div> @enderror
+                        </div>
+
+        <div class="col-md-6 mb-3">
+                            <div class="form-check">
+                                <input type="checkbox" class="form-check-input" value="1" name="send_welcome_sms"
+                                    id="send_welcome_sms" {{ old('send_welcome_sms') ? 'checked' : '' }}>
+                                <label class="form-check-label" for="send_welcome_sms">Send Welcome SMS</label>
+                            </div>
+        </div>
 
                         <div class="col-12 mb-3">
-                            <label class="form-label">Description</label>
-                            <textarea name="description" class="form-control @error('description') is-invalid @enderror"
-                                      rows="3" placeholder="Enter customer description">{{ old('description', $customer->description ?? '') }}</textarea>
-                            @error('description') <div class="invalid-feedback">{{ $message }}</div> @enderror
-                        </div>
-                    </div>
+            <label class="form-label">Description</label>
+            <textarea name="description" class="form-control @error('description') is-invalid @enderror"
+                      rows="3" placeholder="Enter customer description">{{ old('description', $customer->description ?? '') }}</textarea>
+            @error('description') <div class="invalid-feedback">{{ $message }}</div> @enderror
+        </div>
+
+
+        </div>
                 </div>
             </div>
         </div>
 
-        <!-- Location & Address Information Section -->
-        <div class="col-12">
-            <div class="card radius-10 mb-4">
-                <div class="card-header bg-success text-white">
-                    <h5 class="mb-0"><i class="bx bx-map me-2"></i>Location & Address Information</h5>
-                </div>
-                <div class="card-body">
-                    <div class="row">
-                        <div class="col-md-6 mb-3">
-                            <label class="form-label">Region <span class="text-danger">*</span></label>
-                            <select name="region_id" id="region" class="form-select select2-single @error('region_id') is-invalid @enderror" required>
-                                <option value="">Select Region</option>
-                                @foreach($regions as $region)
-                                <option value="{{ $region->id }}" {{ old('region_id', $customer->region_id ?? '') == $region->id ? 'selected' : '' }}>
-                                    {{ $region->name }}
-                                </option>
-                                @endforeach
-                            </select>
-                            @error('region_id') <div class="invalid-feedback">{{ $message }}</div> @enderror
-                        </div>
 
-                        <div class="col-md-6 mb-3">
-                            <label class="form-label">District <span class="text-danger">*</span></label>
-                            <select name="district_id" id="district" class="form-select @error('district_id') is-invalid @enderror" required>
-                                <option value="">Select District</option>
-                                @if($isEdit && $customer->district_id)
-                                <option value="{{ $customer->district_id }}" selected>
-                                    {{ $customer->district->name ?? 'Selected District' }}
-                                </option>
-                                @elseif(old('district_id'))
-                                <option value="{{ old('district_id') }}" selected>
-                                    {{ \App\Models\District::find(old('district_id'))->name ?? 'Selected District' }}
-                                </option>
-                                @endif
-                            </select>
-                            @error('district_id') <div class="invalid-feedback">{{ $message }}</div> @enderror
-                        </div>
 
-                        <div class="col-md-6 mb-3">
-                            <label class="form-label">Work</label>
-                            <input type="text" name="work" class="form-control @error('work') is-invalid @enderror"
-                                value="{{ old('work', $customer->work ?? '') }}" placeholder="e.g. Teacher">
-                            @error('work') <div class="invalid-feedback">{{ $message }}</div> @enderror
-                        </div>
-
-                        <div class="col-md-6 mb-3">
-                            <label class="form-label">Work Address</label>
-                            <input type="text" name="workAddress" class="form-control @error('workAddress') is-invalid @enderror"
-                                value="{{ old('workAddress', $customer->workAddress ?? '') }}" placeholder="e.g. ABC School, Dar">
-                            @error('workAddress') <div class="invalid-feedback">{{ $message }}</div> @enderror
-                        </div>
-
-                        <div class="col-md-6 mb-3">
-                            <label class="form-label">Relation</label>
-                            <input type="text" name="relation" class="form-control @error('relation') is-invalid @enderror"
-                                value="{{ old('relation', $customer->relation ?? '') }}" placeholder="e.g. Spouse, Parent">
-                            @error('relation') <div class="invalid-feedback">{{ $message }}</div> @enderror
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
-
-        <!-- Identity & Legal Information Section -->
+        <!-- Company Information Section -->
         <div class="col-12">
             <div class="card radius-10 mb-4">
                 <div class="card-header bg-warning text-dark">
-                    <h5 class="mb-0"><i class="bx bx-id-card me-2"></i>Identity & Legal Information</h5>
+                    <h5 class="mb-0"><i class="bx bx-building me-2"></i>Company Information</h5>
                 </div>
                 <div class="card-body">
                     <div class="row">
                         <div class="col-md-6 mb-3">
-                            <label class="form-label">ID Type</label>
-                            <select name="idType" class="form-select @error('idType') is-invalid @enderror">
-                                <option value="">Select ID Type</option>
-                                @foreach(['National ID', 'License', 'Voter Registration', 'Other'] as $type)
-                                <option value="{{ $type }}" {{ old('idType', $customer->idType ?? '') == $type ? 'selected' : '' }}>
-                                    {{ $type }}
-                                </option>
-                                @endforeach
-                            </select>
-                            @error('idType') <div class="invalid-feedback">{{ $message }}</div> @enderror
-                        </div>
-
-                        <div class="col-md-6 mb-3">
-                            <label class="form-label">ID Number</label>
-                            <input type="text" name="idNumber" class="form-control @error('idNumber') is-invalid @enderror"
-                                value="{{ old('idNumber', $customer->idNumber ?? '') }}" placeholder="Enter ID number">
-                            @error('idNumber') <div class="invalid-feedback">{{ $message }}</div> @enderror
-                        </div>
-
-                        <div class="col-md-6 mb-3">
-                            <label class="form-label">Photo</label>
-                            <input type="file" name="photo" accept="image/*" class="form-control" onchange="previewImage(event)">
-                            @error('photo') <div class="invalid-feedback">{{ $message }}</div> @enderror
-                            <div id="preview" class="mt-2">
-                                @if($isEdit && $customer->photo)
-                                <img src="{{ asset('storage/'.$customer->photo) }}" width="100">
-                                @endif
-                            </div>
-                        </div>
-
-                        @if($isEdit)
-                        <div class="col-md-6 mb-3">
-                            <label class="form-label">New Password (leave blank to keep current)</label>
-                            <input type="password" name="password" class="form-control @error('password') is-invalid @enderror"
-                                placeholder="Enter new password">
-                            @error('password') <div class="invalid-feedback">{{ $message }}</div> @enderror
-                        </div>
-                        @endif
-                    </div>
-                </div>
-            </div>
+                            <label class="form-label">Company Name</label>
+                            <input type="text" name="company_name" class="form-control @error('company_name') is-invalid @enderror"
+                                value="{{ old('company_name', $customer->company_name ?? '') }}" placeholder="Enter company name">
+                            @error('company_name') <div class="invalid-feedback">{{ $message }}</div> @enderror
         </div>
 
-        <!-- Loan & Collateral Information Section -->
-        <div class="col-12">
-            <div class="card radius-10 mb-4">
-                <div class="card-header bg-info text-white">
-                    <h5 class="mb-0"><i class="bx bx-money me-2"></i>Loan & Collateral Information</h5>
-                </div>
-                <div class="card-body">
-                    <div class="row">
+        <div class="col-md-6 mb-3">
+                            <label class="form-label">Company Registration Number</label>
+                            <input type="text" name="company_registration_number" class="form-control @error('company_registration_number') is-invalid @enderror"
+                                value="{{ old('company_registration_number', $customer->company_registration_number ?? '') }}" placeholder="Enter registration number">
+                            @error('company_registration_number') <div class="invalid-feedback">{{ $message }}</div> @enderror
+                        </div>
+
                         <div class="col-md-6 mb-3">
-                            <div class="form-check">
-                                <input type="checkbox" class="form-check-input" value="1" name="has_cash_deposit"
-                                    id="has_cash_deposit" {{ old('has_cash_deposit', $customer->has_cash_deposit ?? false) ? 'checked' : '' }}>
-                                <label class="form-check-label" for="has_cash_deposit">Has Cash Collateral</label>
-                            </div>
+                            <label class="form-label">TIN Number</label>
+                            <input type="text" name="tin_number" class="form-control @error('tin_number') is-invalid @enderror"
+                                value="{{ old('tin_number', $customer->tin_number ?? '') }}" placeholder="Enter TIN number" pattern="[0-9]+">
+                            <div class="form-text">Enter numbers only (no dashes or special characters)</div>
+                            @error('tin_number') <div class="invalid-feedback">{{ $message }}</div> @enderror
                         </div>
 
-                        <div class="col-md-6 mb-3" id="collateral-type-container" style="display: none;">
-                            <label class="form-label">Collateral Type</label>
-                            <select name="deposit_account_id" class="form-select">
-                                <option value="">Select Collateral Type</option>
-                                @foreach($collateralTypes as $type)
-                                    <option value="{{ $type->id }}"
-                                        {{ old('deposit_account_id', isset($customer) ? ($customer->collaterals->first()->type_id ?? $customer->deposit_account_id ?? '') : '') == $type->id ? 'selected' : '' }}>
-                                        {{ $type->name }}
-                                    </option>
-                                @endforeach
-                            </select>
-                        </div>
-
-                        <div class="col-12 mb-3">
-                            <label class="form-label">Assign Loan Officer(s)</label>
-                            @if($loanOfficers->count() > 0)
-                            <div class="row">
-                                @foreach($loanOfficers as $officer)
-                                <div class="col-md-4 mb-2">
-                                    <div class="form-check">
-                                        <input class="form-check-input" type="checkbox" name="loan_officer_ids[]"
-                                            value="{{ $officer->id }}"
-                                            {{ in_array($officer->id, old('loan_officer_ids', $customer->loan_officer_ids ?? [])) ? 'checked' : '' }}>
-                                        <label class="form-check-label">{{ $officer->name }}</label>
-                                    </div>
-                                </div>
-                                @endforeach
-                            </div>
-                            @else
-                            <div class="alert alert-info">
-                                <i class="bx bx-info-circle me-2"></i>
-                                No loan officers found. Please create loan officer roles first.
-                            </div>
-                            @endif
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
-
-        <!-- Documents Upload Section -->
-        <div class="col-12">
-            <div class="card radius-10 mb-4">
-                <div class="card-header bg-secondary text-white">
-                    <h5 class="mb-0"><i class="bx bx-file me-2"></i>Documents Upload</h5>
-                </div>
-                <div class="card-body">
-                    <div class="row">
-                        <div class="col-12 mb-3">
-                            <label class="form-label">Upload Documents</label>
-                            <div id="file-type-upload-container">
-                                {{-- Show existing uploaded documents if editing --}}
-                                @if($isEdit && isset($customer) && $customer->filetypes->count())
-                                    @foreach ($customer->filetypes as $index => $filetype)
-                                    <div class="row mb-2 file-type-upload-row">
-                                        <div class="col-md-5">
-                                            <select name="filetypes[]" class="form-select" required>
-                                                <option value="">Select File Type</option>
-                                                @foreach ($filetypes as $type)
-                                                <option value="{{ $type->id }}" {{ $type->id == $filetype->id ? 'selected' : '' }}>{{ $type->name }}</option>
-                                                @endforeach
-                                            </select>
-                                        </div>
-                                        <div class="col-md-5">
-                                            <input type="file" name="documents[]" class="form-control" accept=".pdf,.doc,.docx,image/*">
-                                            @if($filetype->pivot->document_path)
-                                                <a href="{{ asset('storage/' . $filetype->pivot->document_path) }}" target="_blank">View Uploaded</a>
-                                            @endif
-                                        </div>
-                                        <div class="col-md-2 d-flex align-items-center">
-                                            <button type="button" class="btn btn-danger btn-sm remove-filetype-row" title="Remove row">
-                                                <i class="bx bx-trash"></i>
-                                            </button>
-                                        </div>
-                                    </div>
-                                    @endforeach
-                                @endif
-
-                                {{-- Always show one empty row for new uploads --}}
-                                <div class="row mb-2 file-type-upload-row">
-                                    <div class="col-md-5">
-                                        <select name="filetypes[]" class="form-select" required>
-                                            <option value="">Select File Type</option>
-                                            @foreach($filetypes as $type)
-                                            <option value="{{ $type->id }}">{{ $type->name }}</option>
-                                            @endforeach
-                                        </select>
-                                    </div>
-                                    <div class="col-md-5">
-                                        <input type="file" name="documents[]" class="form-control" accept=".pdf,.doc,.docx,image/*">
-                                    </div>
-                                    <div class="col-md-2 d-flex align-items-center">
-                                        <button type="button" class="btn btn-danger btn-sm remove-filetype-row">
-                                            <i class="bx bx-trash"></i>
-                                        </button>
-                                    </div>
-                                </div>
-                            </div>
-
-                            <button type="button" class="btn btn-outline-primary btn-sm" id="add-filetype-row">
-                                <i class="bx bx-plus"></i> Add Another
-                            </button>
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">VAT Number</label>
+                            <input type="text" name="vat_number" class="form-control @error('vat_number') is-invalid @enderror"
+                                value="{{ old('vat_number', $customer->vat_number ?? '') }}" placeholder="Enter VAT number" pattern="[0-9]+">
+                            <div class="form-text">Enter numbers only (no dashes or special characters)</div>
+                            @error('vat_number') <div class="invalid-feedback">{{ $message }}</div> @enderror
                         </div>
                     </div>
                 </div>
@@ -328,161 +125,28 @@ $isEdit = isset($customer);
         </div>
     </div>
 
-    <hr class="my-4">
+        <hr class="my-4">
 
-    <div class="d-flex justify-content-between">
-        <a href="{{ route('customers.index') }}" class="btn btn-secondary">
-            <i class="bx bx-arrow-back me-1"></i> Back to Customers
-        </a>
-        <button type="submit" class="btn btn-primary">
-            <i class="bx bx-save me-1"></i> {{ $isEdit ? 'Update Customer' : 'Create Customer' }}
-        </button>
-    </div>
+        <div class="d-flex justify-content-between">
+            <a href="{{ route('customers.index') }}" class="btn btn-secondary">
+                <i class="bx bx-arrow-back me-1"></i> Back to Customers
+            </a>
+            <button type="submit" class="btn btn-primary">
+                <i class="bx bx-save me-1"></i> {{ $isEdit ? 'Update Customer' : 'Create Customer' }}
+            </button>
+        </div>
 </form>
 
+@push('scripts')
 <script>
     document.addEventListener('DOMContentLoaded', function() {
-        const checkbox = document.querySelector('#has_cash_deposit');
-        const collateralContainer = document.querySelector('#collateral-type-container');
-        const regionSelect = document.querySelector('#region');
-        const districtSelect = document.querySelector('#district');
-
-        // Show/hide collateral type
-        function toggleCollateralField() {
-            if (checkbox.checked) {
-                collateralContainer.style.display = 'block';
-            } else {
-                collateralContainer.style.display = 'none';
-            }
-        }
-
-        checkbox.addEventListener('change', toggleCollateralField);
-        toggleCollateralField(); // On load
-
-        // Load districts on region change
-        regionSelect.addEventListener('change', function() {
-            const regionId = this.value;
-
-            if (!regionId) {
-                districtSelect.innerHTML = '<option value="">Select District</option>';
-                return;
-            }
-
-            fetch(`/get-districts/${regionId}`)
-                .then(response => response.json())
-                .then(data => {
-                    districtSelect.innerHTML = '<option value="">Select District</option>';
-                    Object.entries(data).forEach(([id, name]) => {
-                        const option = document.createElement('option');
-                        option.value = id;
-                        option.textContent = name;
-                        districtSelect.appendChild(option);
-                    });
-                })
-                .catch(error => console.error('Error loading districts:', error));
-        });
-
-        // Initialize Select2 for region only (not district)
-        if (window.jQuery) {
-            $('#region').select2({
-                placeholder: 'Select Region',
-                allowClear: true,
-                width: '100%',
-                theme: 'bootstrap-5'
+        // TIN and VAT number validation - only allow numbers
+        document.querySelectorAll('input[name="tin_number"], input[name="vat_number"]').forEach(function (input) {
+            input.addEventListener('input', function (e) {
+                let value = e.target.value.replace(/\D/g, '');
+                e.target.value = value;
             });
-            // Use jQuery event for region change
-            $('#region').on('change', function() {
-                const regionId = this.value;
-                const districtSelect = document.getElementById('district');
-                if (!regionId) {
-                    districtSelect.innerHTML = '<option value="">Select District</option>';
-                    return;
-                }
-                fetch(`/get-districts/${regionId}`)
-                    .then(response => response.json())
-                    .then(data => {
-                        districtSelect.innerHTML = '<option value="">Select District</option>';
-                        Object.entries(data).forEach(([id, name]) => {
-                            const option = document.createElement('option');
-                            option.value = id;
-                            option.textContent = name;
-                            districtSelect.appendChild(option);
-                        });
-                    })
-                    .catch(error => console.error('Error loading districts:', error));
-            });
-        } else {
-            // Fallback for non-jQuery environments
-            regionSelect.addEventListener('change', function() {
-                const regionId = this.value;
-                if (!regionId) {
-                    districtSelect.innerHTML = '<option value="">Select District</option>';
-                    return;
-                }
-                fetch(`/get-districts/${regionId}`)
-                    .then(response => response.json())
-                    .then(data => {
-                        districtSelect.innerHTML = '<option value="">Select District</option>';
-                        Object.entries(data).forEach(([id, name]) => {
-                            const option = document.createElement('option');
-                            option.value = id;
-                            option.textContent = name;
-                            districtSelect.appendChild(option);
-                        });
-                    })
-                    .catch(error => console.error('Error loading districts:', error));
-            });
-        }
-
-        // File type upload functionality
-        const addFiletypeRowBtn = document.getElementById('add-filetype-row');
-        const filetypeContainer = document.getElementById('file-type-upload-container');
-
-        addFiletypeRowBtn.addEventListener('click', function() {
-            const newRow = document.createElement('div');
-            newRow.className = 'row mb-2 file-type-upload-row';
-            newRow.innerHTML = `
-                <div class="col-md-5">
-                    <select name="filetypes[]" class="form-select" required>
-                        <option value="">Select File Type</option>
-                        @foreach($filetypes as $type)
-                        <option value="{{ $type->id }}">{{ $type->name }}</option>
-                        @endforeach
-                    </select>
-                </div>
-                <div class="col-md-5">
-                    <input type="file" name="documents[]" class="form-control" accept=".pdf,.doc,.docx,image/*">
-                </div>
-                <div class="col-md-2 d-flex align-items-center">
-                    <button type="button" class="btn btn-danger btn-sm remove-filetype-row">
-                        <i class="bx bx-trash"></i>
-                    </button>
-                </div>
-            `;
-            filetypeContainer.appendChild(newRow);
-        });
-
-        // Remove file type row
-        filetypeContainer.addEventListener('click', function(e) {
-            if (e.target.closest('.remove-filetype-row')) {
-                e.target.closest('.file-type-upload-row').remove();
-            }
         });
     });
-
-    // Image preview function
-    function previewImage(event) {
-        const file = event.target.files[0];
-        const preview = document.getElementById('preview');
-        
-        if (file) {
-            const reader = new FileReader();
-            reader.onload = function(e) {
-                preview.innerHTML = `<img src="${e.target.result}" width="100" class="mt-2">`;
-            }
-            reader.readAsDataURL(file);
-        } else {
-            preview.innerHTML = '';
-        }
-    }
 </script>
+@endpush

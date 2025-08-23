@@ -147,6 +147,12 @@
                                             <td></td>
                                         </tr>
                                     </tfoot>
+                                    
+                                    <!-- Hidden fields for form submission -->
+                                    <input type="hidden" name="subtotal" id="subtotal-input" value="0">
+                                    <input type="hidden" name="vat_amount" id="vat-amount-input" value="0">
+                                    <input type="hidden" name="discount_amount" id="discount-amount-input" value="0">
+                                    <input type="hidden" name="total_amount" id="total-amount-input" value="0">
                                 </table>
                             </div>
                         </div>
@@ -405,12 +411,14 @@ $(document).ready(function() {
                 <td>
                     <strong>${itemName}</strong><br>
                     <small class="text-muted">${itemCode}</small>
-                    <input type="hidden" name="items[${itemCounter}][item_id]" value="${itemId}">
+                    <input type="hidden" name="items[${itemCounter}][inventory_item_id]" value="${itemId}">
                     <input type="hidden" name="items[${itemCounter}][description]" value="${description}">
-                    <input type="hidden" name="items[${itemCounter}][item_vat_type]" value="${itemVatType}">
-                    <input type="hidden" name="items[${itemCounter}][item_vat_rate]" value="${itemVatRate}">
+                    <input type="hidden" name="items[${itemCounter}][vat_type]" value="${itemVatType}">
+                    <input type="hidden" name="items[${itemCounter}][vat_rate]" value="${itemVatRate}">
+                    <input type="hidden" name="items[${itemCounter}][vat_amount]" value="${itemVatAmount}">
                     <input type="hidden" name="items[${itemCounter}][discount_type]" value="${discountType}">
-                    <input type="hidden" name="items[${itemCounter}][discount_percentage]" value="${discountPercentage}">
+                    <input type="hidden" name="items[${itemCounter}][discount_rate]" value="${discountPercentage}">
+                    <input type="hidden" name="items[${itemCounter}][line_total]" value="${lineTotal}">
                 </td>
                 <td>
                     <input type="number" class="form-control item-quantity" 
@@ -526,44 +534,51 @@ $(document).ready(function() {
         const quantity = parseFloat($(`input[name="items[${row}][quantity]"]`).val()) || 0;
         const unitPrice = parseFloat($(`input[name="items[${row}][unit_price]"]`).val()) || 0;
         const discountAmount = parseFloat($(`input[name="items[${row}][discount_amount]"]`).val()) || 0;
-        const itemVatType = $(`input[name="items[${row}][item_vat_type]"]`).val();
-        const itemVatRate = parseFloat($(`input[name="items[${row}][item_vat_rate]"]`).val()) || 0;
+        const itemVatType = $(`input[name="items[${row}][vat_type]"]`).val();
+        const itemVatRate = parseFloat($(`input[name="items[${row}][vat_rate]"]`).val()) || 0;
         
         let lineTotal = (quantity * unitPrice) - discountAmount;
+        let itemVatAmount = 0;
         
-        // Apply individual item VAT
+        // Calculate VAT amount
         if (itemVatType === 'vat_inclusive' && itemVatRate > 0) {
-            // VAT is already included in the line total
+            const vatFactor = itemVatRate / 100;
+            itemVatAmount = lineTotal * vatFactor / (1 + vatFactor);
         } else if (itemVatType === 'vat_exclusive' && itemVatRate > 0) {
-            lineTotal += lineTotal * (itemVatRate / 100);
+            itemVatAmount = lineTotal * (itemVatRate / 100);
+            lineTotal += itemVatAmount;
         }
         
+        // Update the VAT amount field
+        $(`input[name="items[${row}][vat_amount]"]`).val(itemVatAmount.toFixed(2));
+        $(`input[name="items[${row}][line_total]"]`).val(lineTotal.toFixed(2));
         $(`tr[data-row-id="${row}"] .item-total`).text(`${lineTotal.toFixed(2)}`);
     }
 
     function calculateTotals() {
         let subtotal = 0;
         let totalVatFromItems = 0;
+        let totalDiscountFromItems = 0;
         
-        // Calculate subtotal and individual VAT amounts
+        // Calculate subtotal, individual VAT amounts, and total discount
         $('.item-total').each(function(index) {
             const rowId = $(this).closest('tr').data('row-id');
-            const itemVatType = $(`input[name="items[${rowId}][item_vat_type]"]`).val();
-            const itemVatRate = parseFloat($(`input[name="items[${rowId}][item_vat_rate]"]`).val()) || 0;
+            const itemVatType = $(`input[name="items[${rowId}][vat_type]"]`).val();
+            const itemVatRate = parseFloat($(`input[name="items[${rowId}][vat_rate]"]`).val()) || 0;
+            const itemVatAmount = parseFloat($(`input[name="items[${rowId}][vat_amount]"]`).val()) || 0;
+            const itemDiscountAmount = parseFloat($(`input[name="items[${rowId}][discount_amount]"]`).val()) || 0;
             const lineTotal = parseFloat($(this).text()) || 0;
             
+            // Add to total discount and VAT
+            totalDiscountFromItems += itemDiscountAmount;
+            totalVatFromItems += itemVatAmount;
+            
             if (itemVatType === 'vat_inclusive' && itemVatRate > 0) {
-                // Extract VAT from inclusive amount
-                const vatFactor = itemVatRate / 100;
-                const vatAmount = lineTotal * vatFactor / (1 + vatFactor);
-                totalVatFromItems += vatAmount;
-                subtotal += lineTotal - vatAmount; // Add net amount
+                // VAT is already included in line total, so add net amount
+                subtotal += lineTotal - itemVatAmount;
             } else if (itemVatType === 'vat_exclusive' && itemVatRate > 0) {
-                // VAT is already added to line total
-                const netAmount = lineTotal / (1 + itemVatRate / 100);
-                const vatAmount = lineTotal - netAmount;
-                totalVatFromItems += vatAmount;
-                subtotal += netAmount;
+                // VAT is added to line total, so add net amount
+                subtotal += lineTotal - itemVatAmount;
             } else {
                 // No VAT
                 subtotal += lineTotal;
@@ -571,14 +586,21 @@ $(document).ready(function() {
         });
 
         const tax = parseFloat($('#tax_amount').val()) || 0;
-        const discount = parseFloat($('#discount_amount').val()) || 0;
+        const additionalDiscount = parseFloat($('#discount_amount').val()) || 0;
+        const totalDiscount = totalDiscountFromItems + additionalDiscount;
         
-        const total = subtotal + tax + totalVatFromItems - discount;
+        const total = subtotal + tax + totalVatFromItems - additionalDiscount;
 
         $('#subtotal').text(`${subtotal.toFixed(2)}`);
         $('#vat-amount').text(`${totalVatFromItems.toFixed(2)}`);
         $('#vat-rate-display').text('Mixed');
         $('#total-amount').text(`${total.toFixed(2)}`);
+        
+        // Update hidden input fields for form submission
+        $('#subtotal-input').val(subtotal.toFixed(2));
+        $('#vat-amount-input').val(totalVatFromItems.toFixed(2));
+        $('#discount-amount-input').val(totalDiscount.toFixed(2));
+        $('#total-amount-input').val(total.toFixed(2));
     }
 
     function resetItemModal() {

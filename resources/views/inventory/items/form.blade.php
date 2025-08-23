@@ -207,6 +207,112 @@
     </div>
 </div>
 
+<div class="row">
+    <!-- VAT Account -->
+    <div class="col-md-4 mb-3">
+        <label class="form-label">VAT Account</label>
+        <select name="vat_account_id" class="form-control @error('vat_account_id') is-invalid @enderror">
+            <option value="">Select VAT Account</option>
+            @foreach($vatAccounts as $account)
+            <option value="{{ $account->id }}" {{ old('vat_account_id', $item->vat_account_id ?? '') == $account->id ? 'selected' : '' }}>
+                {{ $account->account_code }} - {{ $account->account_name }}
+            </option>
+            @endforeach
+        </select>
+        @error('vat_account_id') <div class="invalid-feedback">{{ $message }}</div> @enderror
+    </div>
+
+    <!-- Withholding Tax Account -->
+    <div class="col-md-4 mb-3">
+        <label class="form-label">Withholding Tax Account</label>
+        <select name="withholding_tax_account_id" class="form-control @error('withholding_tax_account_id') is-invalid @enderror">
+            <option value="">Select Withholding Tax Account</option>
+            @foreach($withholdingTaxAccounts as $account)
+            <option value="{{ $account->id }}" {{ old('withholding_tax_account_id', $item->withholding_tax_account_id ?? '') == $account->id ? 'selected' : '' }}>
+                {{ $account->account_code }} - {{ $account->account_name }}
+            </option>
+            @endforeach
+        </select>
+        @error('withholding_tax_account_id') <div class="invalid-feedback">{{ $message }}</div> @enderror
+    </div>
+
+    <!-- Withholding Tax Expense Account -->
+    <div class="col-md-4 mb-3">
+        <label class="form-label">Withholding Tax Expense Account</label>
+        <select name="withholding_tax_expense_account_id" class="form-control @error('withholding_tax_expense_account_id') is-invalid @enderror">
+            <option value="">Select Withholding Tax Expense Account</option>
+            @foreach($withholdingTaxExpenseAccounts as $account)
+            <option value="{{ $account->id }}" {{ old('withholding_tax_expense_account_id', $item->withholding_tax_expense_account_id ?? '') == $account->id ? 'selected' : '' }}>
+                {{ $account->account_code }} - {{ $account->account_name }}
+            </option>
+            @endforeach
+        </select>
+        @error('withholding_tax_expense_account_id') <div class="invalid-feedback">{{ $message }}</div> @enderror
+    </div>
+
+    <!-- Purchase Payable Account -->
+    <div class="col-md-4 mb-3 field-product">
+        <label class="form-label">Purchase Payable Account</label>
+        <select name="purchase_payable_account_id" class="form-control @error('purchase_payable_account_id') is-invalid @enderror">
+            <option value="">Select Purchase Payable Account</option>
+            @foreach($purchasePayableAccounts as $account)
+            <option value="{{ $account->id }}" {{ old('purchase_payable_account_id', $item->purchase_payable_account_id ?? '') == $account->id ? 'selected' : '' }}>
+                {{ $account->account_code }} - {{ $account->account_name }}
+            </option>
+            @endforeach
+        </select>
+        @error('purchase_payable_account_id') <div class="invalid-feedback">{{ $message }}</div> @enderror
+    </div>
+</div>
+
+<div class="row">
+    <!-- Discount Account -->
+    <div class="col-md-4 mb-3">
+        <label class="form-label">Discount Account</label>
+        <select name="discount_account_id" class="form-control @error('discount_account_id') is-invalid @enderror">
+            <option value="">Select Discount Account</option>
+            @foreach($discountAccounts as $account)
+            <option value="{{ $account->id }}" {{ old('discount_account_id', $item->discount_account_id ?? '') == $account->id ? 'selected' : '' }}>
+                {{ $account->account_code }} - {{ $account->account_name }}
+            </option>
+            @endforeach
+        </select>
+        @error('discount_account_id') <div class="invalid-feedback">{{ $message }}</div> @enderror
+    </div>
+
+    <!-- Discount Income Account -->
+    <div class="col-md-4 mb-3">
+        <label class="form-label">Discount Income Account</label>
+        <select name="discount_income_account_id" class="form-control @error('discount_income_account_id') is-invalid @enderror">
+            <option value="">Select Discount Income Account</option>
+            @foreach($discountIncomeAccounts as $account)
+            <option value="{{ $account->id }}" {{ old('discount_income_account_id', $item->discount_income_account_id ?? '') == $account->id ? 'selected' : '' }}>
+                {{ $account->account_code }} - {{ $account->account_name }}
+            </option>
+            @endforeach
+        </select>
+        @error('discount_income_account_id') <div class="invalid-feedback">{{ $message }}</div> @enderror
+    </div>
+
+    <!-- Withholding Tax Type -->
+    <div class="col-md-4 mb-3">
+        <label class="form-label">Withholding Tax Type</label>
+        <div class="form-check">
+            <input class="form-check-input" type="radio" name="is_withholding_receivable" id="withholding_payable" value="0" {{ old('is_withholding_receivable', $item->is_withholding_receivable ?? false) == false ? 'checked' : '' }}>
+            <label class="form-check-label" for="withholding_payable">
+                Payable (We pay withholding tax)
+            </label>
+        </div>
+        <div class="form-check">
+            <input class="form-check-input" type="radio" name="is_withholding_receivable" id="withholding_receivable" value="1" {{ old('is_withholding_receivable', $item->is_withholding_receivable ?? false) == true ? 'checked' : '' }}>
+            <label class="form-check-label" for="withholding_receivable">
+                Receivable (We receive withholding tax)
+            </label>
+        </div>
+        @error('is_withholding_receivable') <div class="invalid-feedback">{{ $message }}</div> @enderror
+    </div>
+</div>
+
 <!-- Options -->
 <div class="row">
     <div class="col-12">
@@ -239,6 +345,45 @@
             </label>
         </div>
     </div>
+
+    <!-- Has Opening Balance -->
+    <div class="col-md-6 mb-3 field-product">
+        <div class="form-check form-switch">
+            <input class="form-check-input" type="checkbox" name="has_opening_balance" value="1" 
+                   {{ old('has_opening_balance', $item->has_opening_balance ?? false) ? 'checked' : '' }} 
+                   id="has_opening_balance">
+            <label class="form-check-label" for="has_opening_balance">
+                Has Opening Balance
+            </label>
+        </div>
+    </div>
+</div>
+
+<!-- Opening Balance Section -->
+<div class="row field-product" id="opening_balance_section" style="display: none;">
+    <div class="col-12">
+        <h6 class="text-uppercase">Opening Balance</h6>
+        <hr>
+    </div>
+</div>
+
+<div class="row field-product" id="opening_balance_fields" style="display: none;">
+    <!-- Opening Balance Quantity -->
+    <div class="col-md-6 mb-3">
+        <label class="form-label">Opening Balance Quantity <span class="text-danger">*</span></label>
+        <input type="number" step="0.01" name="opening_balance_quantity" class="form-control @error('opening_balance_quantity') is-invalid @enderror"
+            value="{{ old('opening_balance_quantity', $item->opening_balance_quantity ?? 0) }}" placeholder="0.00" min="0">
+        @error('opening_balance_quantity') <div class="invalid-feedback">{{ $message }}</div> @enderror
+    </div>
+
+    <!-- Opening Balance Value -->
+    <div class="col-md-6 mb-3">
+        <label class="form-label">Opening Balance Value <span class="text-danger">*</span></label>
+        <input type="number" step="0.01" name="opening_balance_value" id="opening_balance_value" class="form-control @error('opening_balance_value') is-invalid @enderror"
+            value="{{ old('opening_balance_value', $item->opening_balance_value ?? 0) }}" placeholder="0.00" min="0" readonly>
+        <small class="text-muted">Automatically calculated: Quantity × Cost Price</small>
+        @error('opening_balance_value') <div class="invalid-feedback">{{ $message }}</div> @enderror
+    </div>
 </div>
 
 <script>
@@ -246,6 +391,12 @@ document.addEventListener('DOMContentLoaded', function() {
     const itemTypeSelect = document.getElementById('item_type');
     const productFields = document.querySelectorAll('.field-product');
     const pricingSections = document.querySelectorAll('.pricing-section');
+    const hasOpeningBalanceCheckbox = document.getElementById('has_opening_balance');
+    const openingBalanceSection = document.getElementById('opening_balance_section');
+    const openingBalanceFields = document.getElementById('opening_balance_fields');
+    const costPriceInput = document.querySelector('input[name="cost_price"]');
+    const openingBalanceQuantityInput = document.querySelector('input[name="opening_balance_quantity"]');
+    const openingBalanceValueInput = document.getElementById('opening_balance_value');
     
     function toggleFields() {
         const isService = itemTypeSelect.value === 'service';
@@ -286,10 +437,66 @@ document.addEventListener('DOMContentLoaded', function() {
         }
     }
     
+    function calculateOpeningBalanceValue() {
+        if (hasOpeningBalanceCheckbox.checked && itemTypeSelect.value !== 'service') {
+            const costPrice = parseFloat(costPriceInput.value) || 0;
+            const quantity = parseFloat(openingBalanceQuantityInput.value) || 0;
+            const calculatedValue = costPrice * quantity;
+            
+            openingBalanceValueInput.value = calculatedValue.toFixed(2);
+        }
+    }
+    
+    function toggleOpeningBalanceFields() {
+        const hasOpeningBalance = hasOpeningBalanceCheckbox.checked;
+        const isService = itemTypeSelect.value === 'service';
+        
+        if (hasOpeningBalance && !isService) {
+            openingBalanceSection.style.display = '';
+            openingBalanceFields.style.display = '';
+            
+            // Make opening balance fields required
+            const openingBalanceQuantity = document.querySelector('input[name="opening_balance_quantity"]');
+            const openingBalanceValue = document.querySelector('input[name="opening_balance_value"]');
+            
+            if (openingBalanceQuantity) openingBalanceQuantity.setAttribute('required', 'required');
+            if (openingBalanceValue) openingBalanceValue.setAttribute('required', 'required');
+            
+            // Calculate initial value
+            calculateOpeningBalanceValue();
+        } else {
+            openingBalanceSection.style.display = 'none';
+            openingBalanceFields.style.display = 'none';
+            
+            // Remove required attribute from opening balance fields
+            const openingBalanceQuantity = document.querySelector('input[name="opening_balance_quantity"]');
+            const openingBalanceValue = document.querySelector('input[name="opening_balance_value"]');
+            
+            if (openingBalanceQuantity) openingBalanceQuantity.removeAttribute('required');
+            if (openingBalanceValue) openingBalanceValue.removeAttribute('required');
+        }
+    }
+    
     // Initial toggle on page load
     toggleFields();
+    toggleOpeningBalanceFields();
     
     // Toggle fields when item type changes
-    itemTypeSelect.addEventListener('change', toggleFields);
+    itemTypeSelect.addEventListener('change', function() {
+        toggleFields();
+        toggleOpeningBalanceFields();
+    });
+    
+    // Toggle opening balance fields when checkbox changes
+    hasOpeningBalanceCheckbox.addEventListener('change', toggleOpeningBalanceFields);
+    
+    // Calculate opening balance value when cost price or quantity changes
+    if (costPriceInput) {
+        costPriceInput.addEventListener('input', calculateOpeningBalanceValue);
+    }
+    
+    if (openingBalanceQuantityInput) {
+        openingBalanceQuantityInput.addEventListener('input', calculateOpeningBalanceValue);
+    }
 });
 </script>

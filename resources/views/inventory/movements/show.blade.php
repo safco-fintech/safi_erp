@@ -1,33 +1,30 @@
 @extends('layouts.main')
 
-@section('breadcrumb')
-        <x-breadcrumbs-with-icons :links="[
-            ['label' => 'Dashboard', 'url' => route('dashboard'), 'icon' => 'bx bx-home'],
-            ['label' => 'Inventory', 'url' => '#', 'icon' => 'bx bx-package'],
-            ['label' => 'Movements', 'url' => route('inventory.movements.index'), 'icon' => 'bx bx-transfer'],
-            ['label' => 'View', 'url' => '#', 'icon' => 'bx bx-show']
-        ]" />
-@endsection
-
 @section('content')
 <div class="page-wrapper">
     <div class="page-content">
+        <x-breadcrumbs-with-icons :links="[
+            ['label' => 'Dashboard', 'url' => route('dashboard'), 'icon' => 'bx bx-home'],
+            ['label' => 'Inventory', 'url' => route('inventory.index'), 'icon' => 'bx bx-package'],
+            ['label' => 'Movements', 'url' => route('inventory.movements.index'), 'icon' => 'bx bx-transfer'],
+            ['label' => 'View', 'url' => '#', 'icon' => 'bx bx-show']
+        ]" />
         <div class="row">
             <div class="col-12">
                 <div class="card">
                     <div class="card-header">
                         <div class="d-flex align-items-center">
                             <div class="flex-grow-1">
-                                <h5 class="card-title mb-0">Movement Details - {{ $movement->reference_number }}</h5>
+                                <h5 class="card-title mb-0">Movement Details - {{ $movement->reference ?? 'REF-' . $movement->id }}</h5>
                             </div>
                             <div class="d-flex gap-2">
                                 @can('edit movements')
-                                <a href="{{ route('inventory.movements.edit', $movement) }}" class="btn btn-warning">
+                                <a href="{{ route('inventory.movements.edit', $movement->hash_id) }}" class="btn btn-warning">
                                     <i class="bx bx-edit me-1"></i>Edit
                                 </a>
                                 @endcan
                                 @can('delete movements')
-                                <form action="{{ route('inventory.movements.destroy', $movement) }}" 
+                                <form action="{{ route('inventory.movements.destroy', $movement->hash_id) }}" 
                                       method="POST" class="d-inline"
                                       onsubmit="return confirm('Are you sure you want to delete this movement?')">
                                     @csrf
@@ -51,7 +48,7 @@
                             <div class="card-body">
                                 <div class="row mb-3">
                                     <div class="col-sm-4"><strong>Reference:</strong></div>
-                                    <div class="col-sm-8">{{ $movement->reference_number }}</div>
+                                    <div class="col-sm-8">{{ $movement->reference ?? 'REF-' . $movement->id }}</div>
                                 </div>
                                 <div class="row mb-3">
                                     <div class="col-sm-4"><strong>Date:</strong></div>
@@ -62,18 +59,26 @@
                                     <div class="col-sm-8">
                                         @php
                                             $typeClasses = [
-                                                'in' => 'bg-success',
-                                                'out' => 'bg-warning',
-                                                'adjustment' => 'bg-info'
+                                                'inventory_in' => 'bg-primary',
+                                                'transfer_in' => 'bg-success',
+                                                'transfer_out' => 'bg-info',
+                                                'sold' => 'bg-danger',
+                                                'purchased' => 'bg-success',
+                                                'adjustment_in' => 'bg-warning',
+                                                'adjustment_out' => 'bg-secondary'
                                             ];
                                             $typeLabels = [
-                                                'in' => 'Stock In',
-                                                'out' => 'Stock Out',
-                                                'adjustment' => 'Adjustment'
+                                                'inventory_in' => 'Inventory In',
+                                                'transfer_in' => 'Transfer In',
+                                                'transfer_out' => 'Transfer Out',
+                                                'sold' => 'Sold',
+                                                'purchased' => 'Purchased',
+                                                'adjustment_in' => 'Adjustment In',
+                                                'adjustment_out' => 'Adjustment Out'
                                             ];
                                         @endphp
-                                        <span class="badge {{ $typeClasses[$movement->type] }}">
-                                            {{ $typeLabels[$movement->type] }}
+                                        <span class="badge {{ $typeClasses[$movement->movement_type] ?? 'bg-secondary' }}">
+                                            {{ $typeLabels[$movement->movement_type] ?? ucfirst($movement->movement_type) }}
                                         </span>
                                     </div>
                                 </div>
@@ -164,9 +169,9 @@
                                 <div class="row mb-3">
                                     <div class="col-sm-6"><strong>Movement Impact:</strong></div>
                                     <div class="col-sm-6">
-                                        @if($movement->type == 'in')
+                                        @if(in_array($movement->movement_type, ['inventory_in', 'transfer_in', 'purchased', 'adjustment_in']))
                                             <span class="text-success">+{{ number_format($movement->quantity, 2) }}</span>
-                                        @elseif($movement->type == 'out')
+                                        @elseif(in_array($movement->movement_type, ['transfer_out', 'sold', 'adjustment_out']))
                                             <span class="text-warning">-{{ number_format($movement->quantity, 2) }}</span>
                                         @else
                                             <span class="text-info">{{ $movement->quantity > 0 ? '+' : '' }}{{ number_format($movement->quantity, 2) }}</span>
@@ -190,10 +195,18 @@
                                 <h6 class="card-title mb-0">Reason & Notes</h6>
                             </div>
                             <div class="card-body">
+                                @if($movement->reference)
+                                <div class="row mb-3">
+                                    <div class="col-sm-2"><strong>Reference:</strong></div>
+                                    <div class="col-sm-10">{{ $movement->reference }}</div>
+                                </div>
+                                @endif
+                                @if($movement->reason)
                                 <div class="row mb-3">
                                     <div class="col-sm-2"><strong>Reason:</strong></div>
                                     <div class="col-sm-10">{{ $movement->reason }}</div>
                                 </div>
+                                @endif
                                 @if($movement->notes)
                                 <div class="row mb-0">
                                     <div class="col-sm-2"><strong>Notes:</strong></div>
@@ -216,6 +229,8 @@
                 </div>
             </div>
         </div>
+    </div>
+</div>
     </div>
 </div>
 @endsection
