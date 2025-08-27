@@ -88,13 +88,25 @@
                         </div>
                         <hr>
                         <div class="d-grid gap-2">
-                            <div class="text-center mb-3">
-                                <h4 class="text-success mb-1">{{ \App\Models\Sales\SalesInvoice::forBranch(auth()->user()->branch_id)->whereMonth('created_at', now()->month)->count() }}</h4>
-                                <small class="text-muted">Invoices This Month</small>
+                            <div class="row text-center mb-3">
+                                <div class="col-6">
+                                    <h4 class="text-success mb-1">{{ \App\Models\Sales\SalesInvoice::forBranch(auth()->user()->branch_id)->whereMonth('created_at', now()->month)->count() }}</h4>
+                                    <small class="text-muted">Invoices</small>
+                                </div>
+                                <div class="col-6">
+                                    <h4 class="text-primary mb-1">{{ \App\Models\Sales\SalesOrder::forBranch(auth()->user()->branch_id)->whereMonth('created_at', now()->month)->count() }}</h4>
+                                    <small class="text-muted">Orders</small>
+                                </div>
                             </div>
-                            <div class="text-center mb-3">
-                                <h4 class="text-primary mb-1">{{ \App\Models\Sales\SalesOrder::forBranch(auth()->user()->branch_id)->whereMonth('created_at', now()->month)->count() }}</h4>
-                                <small class="text-muted">Orders This Month</small>
+                            <div class="row text-center mb-3">
+                                <div class="col-6">
+                                    <h4 class="text-success mb-1">{{ \App\Models\Sales\CashSale::forBranch(auth()->user()->branch_id)->whereMonth('created_at', now()->month)->count() }}</h4>
+                                    <small class="text-muted">Cash Sales</small>
+                                </div>
+                                <div class="col-6">
+                                    <h4 class="text-info mb-1">{{ \App\Models\Sales\PosSale::forBranch(auth()->user()->branch_id)->whereMonth('created_at', now()->month)->count() }}</h4>
+                                    <small class="text-muted">POS Sales</small>
+                                </div>
                             </div>
                             <div class="text-center mb-3">
                                 <h4 class="text-warning mb-1">{{ \App\Models\Sales\SalesProforma::forBranch(auth()->user()->branch_id)->whereMonth('created_at', now()->month)->count() }}</h4>
@@ -231,41 +243,83 @@
 
                             <!-- 6. Credit Note -->
                             <div class="col-md-6 col-lg-4 mb-4">
-                                <div class="card border-secondary position-relative">
+                                <div class="card border-primary position-relative">
                                     <div class="card-body text-center">
                                         <!-- Count Badge -->
-                                        <span class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-secondary">
-                                            <i class="bx bx-time"></i>
-                                            <span class="visually-hidden">coming soon</span>
+                                        <span class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-primary">
+                                            {{ \App\Models\Sales\CreditNote::forBranch(auth()->user()->branch_id)->count() }}
+                                            <span class="visually-hidden">credit notes count</span>
                                         </span>
                                         <div class="mb-3">
-                                            <i class="bx bx-undo fs-1 text-secondary"></i>
+                                            <i class="bx bx-undo fs-1 text-primary"></i>
                                         </div>
                                         <h5 class="card-title">Credit Note</h5>
                                         <p class="card-text">Issue credit notes for returns, discounts, and corrections.</p>
-                                        <a href="#" class="btn btn-secondary disabled">
-                                            <i class="bx bx-time me-1"></i> Coming Soon
+                                        <a href="{{ route('sales.credit-notes.index') }}" class="btn btn-primary">
+                                            <i class="bx bx-list-ul me-1"></i> Manage Credit Notes
                                         </a>
                                     </div>
                                 </div>
                             </div>
 
-                            <!-- 7. Customer Payment / Receipt -->
+                            <!-- 7. Cash Sales -->
+                            <div class="col-md-6 col-lg-4 mb-4">
+                                <div class="card border-success position-relative">
+                                    <div class="card-body text-center">
+                                        <!-- Count Badge -->
+                                        <span class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-success">
+                                            {{ \App\Models\Sales\CashSale::forBranch(auth()->user()->branch_id)->count() }}
+                                            <span class="visually-hidden">cash sales count</span>
+                                        </span>
+                                        <div class="mb-3">
+                                            <i class="bx bx-dollar-circle fs-1 text-success"></i>
+                                        </div>
+                                        <h5 class="card-title">Cash Sales</h5>
+                                        <p class="card-text">Process immediate cash transactions with instant payment collection.</p>
+                                        <a href="{{ route('sales.cash-sales.index') }}" class="btn btn-success">
+                                            <i class="bx bx-list-ul me-1"></i> Manage Cash Sales
+                                        </a>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- 8. POS Sales -->
+                            <div class="col-md-6 col-lg-4 mb-4">
+                                <div class="card border-info position-relative">
+                                    <div class="card-body text-center">
+                                        <!-- Count Badge -->
+                                        <span class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-info">
+                                            {{ \App\Models\Sales\PosSale::forBranch(auth()->user()->branch_id)->count() }}
+                                            <span class="visually-hidden">pos sales count</span>
+                                        </span>
+                                        <div class="mb-3">
+                                            <i class="bx bx-credit-card fs-1 text-info"></i>
+                                        </div>
+                                        <h5 class="card-title">POS Sales</h5>
+                                        <p class="card-text">Point of sale transactions with multiple payment methods.</p>
+                                        <a href="{{ route('sales.pos-sales.index') }}" class="btn btn-info">
+                                            <i class="bx bx-list-ul me-1"></i> Manage POS Sales
+                                        </a>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- 9. SALES POS LIST -->
                             <div class="col-md-6 col-lg-4 mb-4">
                                 <div class="card border-dark position-relative">
                                     <div class="card-body text-center">
                                         <!-- Count Badge -->
                                         <span class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-dark">
-                                            {{ \App\Models\Receipt::forBranch(auth()->user()->branch_id)->count() }}
-                                            <span class="visually-hidden">receipts count</span>
+                                            {{ \App\Models\Sales\PosSale::forBranch(auth()->user()->branch_id)->count() }}
+                                            <span class="visually-hidden">pos sales count</span>
                                         </span>
                                         <div class="mb-3">
-                                            <i class="bx bx-money fs-1 text-dark"></i>
+                                            <i class="bx bx-list-ul fs-1 text-dark"></i>
                                         </div>
-                                        <h5 class="card-title">Customer Payment</h5>
-                                        <p class="card-text">Record customer payments and apply to outstanding invoices.</p>
-                                        <a href="{{ route('accounting.receipt-vouchers.index') }}" class="btn btn-dark">
-                                            <i class="bx bx-list-ul me-1"></i> Manage Receipts
+                                        <h5 class="card-title">SALES POS LIST</h5>
+                                        <p class="card-text">View, edit, and manage all POS sales transactions with full control.</p>
+                                        <a href="{{ route('sales.pos.list') }}" class="btn btn-dark">
+                                            <i class="bx bx-list-ul me-1"></i> View POS List
                                         </a>
                                     </div>
                                 </div>

@@ -15,6 +15,7 @@ return new class extends Migration {
             $table->foreignId('class_id')->constrained('account_class')->onDelete('cascade');
             $table->string('group_code')->nullable()->unique();
             $table->string('name')->unique();
+            $table->foreignId('company_id')->constrained('companies')->onDelete('cascade');
             $table->timestamp('created_at')->useCurrent();
             $table->timestamp('updated_at')->useCurrent()->useCurrentOnUpdate();
         });

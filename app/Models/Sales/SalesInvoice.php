@@ -15,6 +15,8 @@ use App\Models\JournalItem;
 use App\Models\Receipt;
 use App\Models\ReceiptItem;
 use App\Models\SystemSetting;
+use App\Models\Payment;
+use App\Models\Sales\CreditNote;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
@@ -45,6 +47,13 @@ class SalesInvoice extends Model
         'withholding_tax_amount',
         'withholding_tax_rate',
         'withholding_tax_type',
+        'early_payment_discount_enabled',
+        'early_payment_discount_type',
+        'early_payment_discount_rate',
+        'early_payment_days',
+        'late_payment_fees_enabled',
+        'late_payment_fees_type',
+        'late_payment_fees_rate',
         'notes',
         'terms_conditions',
         'branch_id',
@@ -66,6 +75,13 @@ class SalesInvoice extends Model
         'withholding_tax_rate' => 'decimal:2',
         'withholding_tax_type' => 'string',
         'payment_days' => 'integer',
+        'early_payment_discount_enabled' => 'boolean',
+        'early_payment_discount_type' => 'string',
+        'early_payment_discount_rate' => 'decimal:2',
+        'early_payment_days' => 'integer',
+        'late_payment_fees_enabled' => 'boolean',
+        'late_payment_fees_type' => 'string',
+        'late_payment_fees_rate' => 'decimal:2',
     ];
 
     protected $dates = ['deleted_at'];
@@ -224,6 +240,7 @@ class SalesInvoice extends Model
     public function createDoubleEntryTransactions()
     {
         $user = auth()->user();
+        $userId = $user ? $user->id : 1; // Default to user ID 1 if no authenticated user
         
         // Delete existing transactions for this invoice
         $this->glTransactions()->delete();
@@ -232,7 +249,7 @@ class SalesInvoice extends Model
 
         // 1. Debit Accounts Receivable (Customer)
         $transactions[] = [
-            'chart_account_id' => $this->customer->receivable_account_id ?? 1, // Default to account 1 if not set
+            'chart_account_id' => $this->getReceivableAccountId(),
             'customer_id' => $this->customer_id,
             'amount' => $this->total_amount,
             'nature' => 'debit',
@@ -241,7 +258,7 @@ class SalesInvoice extends Model
             'date' => $this->invoice_date,
             'description' => "Invoice #{$this->invoice_number} - {$this->customer->name}",
             'branch_id' => $this->branch_id,
-            'user_id' => $user->id,
+            'user_id' => $userId,
         ];
 
         // 2. Credit Sales Revenue (net of discounts)
@@ -256,7 +273,7 @@ class SalesInvoice extends Model
             'date' => $this->invoice_date,
             'description' => "Sales Revenue - Invoice #{$this->invoice_number}",
             'branch_id' => $this->branch_id,
-            'user_id' => $user->id,
+            'user_id' => $userId,
         ];
 
         // 3. Credit VAT Payable (if VAT amount > 0)
@@ -271,7 +288,7 @@ class SalesInvoice extends Model
                 'date' => $this->invoice_date,
                 'description' => "VAT Payable - Invoice #{$this->invoice_number}",
                 'branch_id' => $this->branch_id,
-                'user_id' => $user->id,
+                'user_id' => $userId,
             ];
         }
 
@@ -287,7 +304,7 @@ class SalesInvoice extends Model
                 'date' => $this->invoice_date,
                 'description' => "Sales Discount - Invoice #{$this->invoice_number}",
                 'branch_id' => $this->branch_id,
-                'user_id' => $user->id,
+                'user_id' => $userId,
             ];
         }
 
@@ -300,13 +317,13 @@ class SalesInvoice extends Model
                 'chart_account_id' => $this->getWithholdingTaxAccountId(),
                 'customer_id' => $this->customer_id,
                 'amount' => $this->withholding_tax_amount,
-                'nature' => $isWithholdingReceivable ? 'credit' : 'debit',
+                'nature' => $isWithholdingReceivable ? 'debit' : 'credit', // Receivable = debit, Payable = credit
                 'transaction_id' => $this->id,
                 'transaction_type' => 'sales_invoice',
                 'date' => $this->invoice_date,
                 'description' => "{$description} - Invoice #{$this->invoice_number}",
                 'branch_id' => $this->branch_id,
-                'user_id' => $user->id,
+                'user_id' => $userId,
             ];
         }
 
@@ -323,7 +340,7 @@ class SalesInvoice extends Model
                 'date' => $this->invoice_date,
                 'description' => "Cost of Goods Sold - Invoice #{$this->invoice_number}",
                 'branch_id' => $this->branch_id,
-                'user_id' => $user->id,
+                'user_id' => $userId,
             ];
 
             // 7. Credit Inventory
@@ -337,7 +354,7 @@ class SalesInvoice extends Model
                 'date' => $this->invoice_date,
                 'description' => "Inventory Reduction - Invoice #{$this->invoice_number}",
                 'branch_id' => $this->branch_id,
-                'user_id' => $user->id,
+                'user_id' => $userId,
             ];
         }
 
@@ -348,9 +365,153 @@ class SalesInvoice extends Model
     }
 
     /**
+     * Create GL transactions for early payment discount when payment is received
+     */
+    public function createEarlyPaymentDiscountTransactions($paymentAmount, $paymentDate)
+    {
+        if (!$this->early_payment_discount_enabled || !$this->isEarlyPaymentDiscountValid()) {
+            return;
+        }
+
+        $earlyDiscount = $this->calculateEarlyPaymentDiscount();
+        if ($earlyDiscount <= 0) {
+            return;
+        }
+
+        // Only apply discount if payment is made within early payment period
+        $earlyPaymentDate = $this->getEarlyPaymentDiscountExpiryDate();
+        if ($paymentDate > $earlyPaymentDate) {
+            return;
+        }
+
+        $user = auth()->user();
+        $userId = $user ? $user->id : 1; // Default to user ID 1 if no authenticated user
+        $transactions = [];
+
+        // 1. Debit Early Payment Discount Expense
+        $transactions[] = [
+            'chart_account_id' => $this->getEarlyPaymentDiscountAccountId(),
+            'customer_id' => $this->customer_id,
+            'amount' => $earlyDiscount,
+            'nature' => 'debit',
+            'transaction_id' => $this->id,
+            'transaction_type' => 'early_payment_discount',
+            'date' => $paymentDate,
+            'description' => "Early Payment Discount - Invoice #{$this->invoice_number}",
+            'branch_id' => $this->branch_id,
+            'user_id' => $userId,
+        ];
+
+        // 2. Credit Accounts Receivable (reduce the receivable)
+        $transactions[] = [
+            'chart_account_id' => $this->getReceivableAccountId(),
+            'customer_id' => $this->customer_id,
+            'amount' => $earlyDiscount,
+            'nature' => 'credit',
+            'transaction_id' => $this->id,
+            'transaction_type' => 'early_payment_discount',
+            'date' => $paymentDate,
+            'description' => "Early Payment Discount Applied - Invoice #{$this->invoice_number}",
+            'branch_id' => $this->branch_id,
+            'user_id' => $userId,
+        ];
+
+        // Create all transactions
+        foreach ($transactions as $transaction) {
+            GlTransaction::create($transaction);
+        }
+    }
+
+    /**
+     * Create GL transactions for late payment fees
+     */
+    public function createLatePaymentFeesTransactions($feeAmount, $feeDate)
+    {
+        if (!$this->late_payment_fees_enabled || !$this->isOverdue()) {
+            return;
+        }
+
+        if ($feeAmount <= 0) {
+            return;
+        }
+
+        $user = auth()->user();
+        $userId = $user ? $user->id : 1; // Default to user ID 1 if no authenticated user
+        $transactions = [];
+
+        // 1. Debit Accounts Receivable (increase the receivable)
+        $transactions[] = [
+            'chart_account_id' => $this->getReceivableAccountId(),
+            'customer_id' => $this->customer_id,
+            'amount' => $feeAmount,
+            'nature' => 'debit',
+            'transaction_id' => $this->id,
+            'transaction_type' => 'late_payment_fees',
+            'date' => $feeDate,
+            'description' => "Late Payment Fees - Invoice #{$this->invoice_number}",
+            'branch_id' => $this->branch_id,
+            'user_id' => $userId,
+        ];
+
+        // 2. Credit Late Payment Fees Income
+        $transactions[] = [
+            'chart_account_id' => $this->getLatePaymentFeesAccountId(),
+            'customer_id' => $this->customer_id,
+            'amount' => $feeAmount,
+            'nature' => 'credit',
+            'transaction_id' => $this->id,
+            'transaction_type' => 'late_payment_fees',
+            'date' => $feeDate,
+            'description' => "Late Payment Fees Income - Invoice #{$this->invoice_number}",
+            'branch_id' => $this->branch_id,
+            'user_id' => $userId,
+        ];
+
+        // Create all transactions
+        foreach ($transactions as $transaction) {
+            GlTransaction::create($transaction);
+        }
+    }
+
+    /**
+     * Apply late payment fees to overdue invoice
+     * This method should be called periodically or when processing overdue invoices
+     */
+    public function applyLatePaymentFees()
+    {
+        if (!$this->late_payment_fees_enabled || !$this->isOverdue()) {
+            return false;
+        }
+
+        $feeAmount = $this->calculateLatePaymentFees();
+        if ($feeAmount <= 0) {
+            return false;
+        }
+
+        // Check if late payment fees have already been applied for this period
+        $existingFees = $this->glTransactions()
+            ->where('transaction_type', 'late_payment_fees')
+            ->where('date', '>=', now()->startOfMonth())
+            ->sum('amount');
+
+        if ($existingFees > 0) {
+            return false; // Fees already applied for this period
+        }
+
+        // Create late payment fees GL transactions
+        $this->createLatePaymentFeesTransactions($feeAmount, now());
+
+        // Update invoice balance due
+        $this->balance_due = $this->balance_due + $feeAmount;
+        $this->save();
+
+        return true;
+    }
+
+    /**
      * Get account IDs from inventory items or default settings
      */
-    private function getSalesAccountId()
+    public function getSalesAccountId()
     {
         // Try to get from first item, otherwise use default
         $firstItem = $this->items()->with('inventoryItem')->first();
@@ -359,30 +520,42 @@ class SalesInvoice extends Model
         }
 
         // Use default from settings
-        return \App\Models\SystemSetting::where('key', 'inventory_default_sales_account')->value('value') ?? 1;
+        return \App\Models\SystemSetting::where('key', 'inventory_default_sales_account')->value('value') ?? 53; // Sales Revenue
     }
 
-    private function getVatAccountId()
+    // Get sales receivable account ID
+     public function getReceivableAccountId()
+    {
+        // Try to get from customer, otherwise use default
+        if ($this->customer && $this->customer->receivable_account_id) {
+            return $this->customer->receivable_account_id;
+        }
+
+        // Use default from settings
+        return \App\Models\SystemSetting::where('key', 'inventory_default_receivable_account')->value('value') ?? 6; // Trade Receivables
+    }
+
+    public function getVatAccountId()
     {
         $firstItem = $this->items()->with('inventoryItem')->first();
         if ($firstItem && $firstItem->inventoryItem && $firstItem->inventoryItem->vat_account_id) {
             return $firstItem->inventoryItem->vat_account_id;
         }
 
-        return \App\Models\SystemSetting::where('key', 'inventory_default_vat_account')->value('value') ?? 1;
+        return \App\Models\SystemSetting::where('key', 'inventory_default_vat_account')->value('value') ?? 36; // VAT Account
     }
 
-    private function getWithholdingTaxAccountId()
+    public function getWithholdingTaxAccountId()
     {
         $firstItem = $this->items()->with('inventoryItem')->first();
         if ($firstItem && $firstItem->inventoryItem && $firstItem->inventoryItem->withholding_tax_account_id) {
             return $firstItem->inventoryItem->withholding_tax_account_id;
         }
 
-        return \App\Models\SystemSetting::where('key', 'inventory_default_withholding_tax_account')->value('value') ?? 1;
+        return \App\Models\SystemSetting::where('key', 'inventory_default_withholding_tax_account')->value('value') ?? 37; // Withholding Tax Payable
     }
 
-    private function getDiscountAccountId()
+    public function getDiscountAccountId()
     {
         $firstItem = $this->items()->with('inventoryItem')->first();
         if ($firstItem && $firstItem->inventoryItem && $firstItem->inventoryItem->discount_account_id) {
@@ -392,7 +565,7 @@ class SalesInvoice extends Model
         return \App\Models\SystemSetting::where('key', 'inventory_default_discount_account')->value('value') ?? 1;
     }
 
-    private function getDiscountIncomeAccountId()
+    public function getDiscountIncomeAccountId()
     {
         $firstItem = $this->items()->with('inventoryItem')->first();
         if ($firstItem && $firstItem->inventoryItem && $firstItem->inventoryItem->discount_income_account_id) {
@@ -402,34 +575,54 @@ class SalesInvoice extends Model
         return \App\Models\SystemSetting::where('key', 'inventory_default_discount_income_account')->value('value') ?? 1;
     }
 
-    private function getWithholdingTaxNature()
+    public function getWithholdingTaxNature()
     {
         $firstItem = $this->items()->with('inventoryItem')->first();
         if ($firstItem && $firstItem->inventoryItem && isset($firstItem->inventoryItem->is_withholding_receivable)) {
             return $firstItem->inventoryItem->is_withholding_receivable;
         }
 
-        return \App\Models\SystemSetting::where('key', 'inventory_default_is_withholding_receivable')->value('value') ?? false;
+        return \App\Models\SystemSetting::where('key', 'inventory_default_is_withholding_receivable')->value('value') ?? false; // Default to payable (false)
     }
 
-    private function getCostAccountId()
+    public function getCostAccountId()
     {
         $firstItem = $this->items()->with('inventoryItem')->first();
         if ($firstItem && $firstItem->inventoryItem && $firstItem->inventoryItem->cost_account_id) {
             return $firstItem->inventoryItem->cost_account_id;
         }
 
-        return \App\Models\SystemSetting::where('key', 'inventory_default_cost_account')->value('value') ?? 1;
+        return \App\Models\SystemSetting::where('key', 'inventory_default_cost_account')->value('value') ?? 173; // Cost of Goods Sold
     }
 
-    private function getInventoryAccountId()
+    public function getInventoryAccountId()
     {
         $firstItem = $this->items()->with('inventoryItem')->first();
         if ($firstItem && $firstItem->inventoryItem && $firstItem->inventoryItem->inventory_account_id) {
             return $firstItem->inventoryItem->inventory_account_id;
         }
 
-        return \App\Models\SystemSetting::where('key', 'inventory_default_inventory_account')->value('value') ?? 1;
+        return \App\Models\SystemSetting::where('key', 'inventory_default_inventory_account')->value('value') ?? 185; // Merchandise Inventory
+    }
+
+    public function getEarlyPaymentDiscountAccountId()
+    {
+        $firstItem = $this->items()->with('inventoryItem')->first();
+        if ($firstItem && $firstItem->inventoryItem && $firstItem->inventoryItem->early_payment_discount_account_id) {
+            return $firstItem->inventoryItem->early_payment_discount_account_id;
+        }
+
+        return \App\Models\SystemSetting::where('key', 'inventory_default_early_payment_discount_account')->value('value') ?? 1;
+    }
+
+    public function getLatePaymentFeesAccountId()
+    {
+        $firstItem = $this->items()->with('inventoryItem')->first();
+        if ($firstItem && $firstItem->inventoryItem && $firstItem->inventoryItem->late_payment_fees_account_id) {
+            return $firstItem->inventoryItem->late_payment_fees_account_id;
+        }
+
+        return \App\Models\SystemSetting::where('key', 'inventory_default_late_payment_fees_account')->value('value') ?? 1;
     }
 
     /**
@@ -487,9 +680,10 @@ class SalesInvoice extends Model
     /**
      * Record bank payment (Receipt + GL)
      */
-    private function recordBankPayment($amount, $paymentDate, $bankAccountId, $description)
+    public function recordBankPayment($amount, $paymentDate, $bankAccountId, $description)
     {
         $user = auth()->user();
+        $userId = $user ? $user->id : ($this->created_by ?? 1); // Fallback to created_by or default user ID
 
         // Create receipt record
         $receipt = Receipt::create([
@@ -499,27 +693,30 @@ class SalesInvoice extends Model
             'amount' => $amount,
             'date' => $paymentDate,
             'description' => $description,
-            'user_id' => $user->id,
+            'user_id' => $userId,
             'bank_account_id' => $bankAccountId,
             'payee_type' => 'customer',
             'payee_id' => $this->customer_id,
             'payee_name' => $this->customer->name,
             'branch_id' => $this->branch_id,
             'approved' => true,
-            'approved_by' => $user->id,
+            'approved_by' => $userId,
             'approved_at' => now(),
         ]);
 
         // Create receipt item
         \App\Models\ReceiptItem::create([
             'receipt_id' => $receipt->id,
-            'chart_account_id' => $this->customer->receivable_account_id ?? 1,
+            'chart_account_id' => $this->customer->receivable_account_id ?? 6, // Trade Receivables (ID 6)
             'amount' => $amount,
             'description' => $description,
         ]);
 
         // Create GL transactions for bank payment
         $this->createBankPaymentGlTransactions($receipt, $amount, $paymentDate, $description);
+
+        // Create early payment discount GL transactions if applicable
+        $this->createEarlyPaymentDiscountTransactions($amount, $paymentDate);
 
         // Update invoice paid amount
         $this->increment('paid_amount', $amount);
@@ -538,43 +735,54 @@ class SalesInvoice extends Model
     }
 
     /**
-     * Record cash deposit payment (Journal + GL)
+     * Record cash deposit payment (Payment + GL)
      */
-    private function recordCashDepositPayment($amount, $paymentDate, $description, $cashDepositId)
+    public function recordCashDepositPayment($amount, $paymentDate, $description, $cashDepositId)
     {
         $user = auth()->user();
-        $cashDeposit = CashDeposit::findOrFail($cashDepositId);
-
-        // Create journal entry
-        $journal = Journal::create([
-            'reference' => $this->id,
-            'reference_type' => 'sales_invoice',
-            'date' => $paymentDate,
-            'description' => $description,
-            'user_id' => $user->id,
-            'customer_id' => $this->customer_id,
-            'branch_id' => $this->branch_id,
-        ]);
-
-        // Create journal items
-        \App\Models\JournalItem::create([
-            'journal_id' => $journal->id,
-            'chart_account_id' => $cashDeposit->type->chart_account_id,
-            'amount' => $amount,
-            'nature' => 'debit',
-            'description' => $description,
-        ]);
-
-        \App\Models\JournalItem::create([
-            'journal_id' => $journal->id,
-            'chart_account_id' => $this->customer->receivable_account_id ?? 1,
-            'amount' => $amount,
-            'nature' => 'credit',
-            'description' => $description,
-        ]);
+        $userId = $user ? $user->id : ($this->created_by ?? 1); // Fallback to created_by or default user ID
+        
+        if ($cashDepositId) {
+            // Specific cash deposit payment
+            $cashDeposit = CashDeposit::findOrFail($cashDepositId);
+            
+            // Create payment record
+            $payment = Payment::create([
+                'customer_id' => $this->customer_id,
+                'amount' => $amount,
+                'date' => $paymentDate,
+                'reference' => $this->invoice_number,
+                'reference_type' => 'sales_invoice',
+                'description' => $description,
+                'branch_id' => $this->branch_id,
+                'user_id' => $userId,
+                'bank_account_id' => $cashDeposit->type->chart_account_id,
+                'cash_deposit_id' => $cashDepositId,
+            ]);
+            
+            // Reduce cash deposit balance
+            $cashDeposit->decrement('amount', $amount);
+        } else {
+            // Customer balance payment (cash_deposit_id is null)
+            $payment = Payment::create([
+                'customer_id' => $this->customer_id,
+                'amount' => $amount,
+                'date' => $paymentDate,
+                'reference' => $this->invoice_number,
+                'reference_type' => 'sales_invoice',
+                'description' => $description,
+                'branch_id' => $this->branch_id,
+                'user_id' => $userId,
+                'bank_account_id' => 1, // Default Cash Account (Cash on Hand)
+                'cash_deposit_id' => null,
+            ]);
+                }
 
         // Create GL transactions for cash deposit payment
-        $this->createCashDepositPaymentGlTransactions($journal, $amount, $paymentDate, $description, $cashDeposit);
+        $this->createCashDepositPaymentGlTransactions($payment, $amount, $paymentDate, $description);
+
+        // Create early payment discount GL transactions if applicable
+        $this->createEarlyPaymentDiscountTransactions($amount, $paymentDate);
 
         // Update invoice paid amount
         $this->increment('paid_amount', $amount);
@@ -589,15 +797,16 @@ class SalesInvoice extends Model
         
         $this->save();
 
-        return $journal;
+        return $payment;
     }
 
     /**
      * Create GL transactions for bank payment
      */
-    private function createBankPaymentGlTransactions($receipt, $amount, $paymentDate, $description)
+    public function createBankPaymentGlTransactions($receipt, $amount, $paymentDate, $description)
     {
         $user = auth()->user();
+        $userId = $user ? $user->id : ($this->created_by ?? 1); // Fallback to created_by or default user ID
         $bankAccount = $receipt->bankAccount;
 
         $transactions = [];
@@ -614,7 +823,7 @@ class SalesInvoice extends Model
                 'date' => $paymentDate,
                 'description' => $description,
                 'branch_id' => $this->branch_id,
-                'user_id' => $user->id,
+                'user_id' => $userId,
             ];
         } else {
             // Cash payment - use default cash account
@@ -629,13 +838,13 @@ class SalesInvoice extends Model
                 'date' => $paymentDate,
                 'description' => $description,
                 'branch_id' => $this->branch_id,
-                'user_id' => $user->id,
+                'user_id' => $userId,
             ];
         }
 
         // 2. Credit Accounts Receivable
         $transactions[] = [
-            'chart_account_id' => $this->customer->receivable_account_id ?? 1,
+            'chart_account_id' => $this->customer->receivable_account_id ?? 6, // Trade Receivables (ID 6)
             'customer_id' => $this->customer_id,
             'amount' => $amount,
             'nature' => 'credit',
@@ -644,7 +853,69 @@ class SalesInvoice extends Model
             'date' => $paymentDate,
             'description' => $description,
             'branch_id' => $this->branch_id,
-            'user_id' => $user->id,
+            'user_id' => $userId,
+        ];
+
+        // Create all transactions
+        foreach ($transactions as $transaction) {
+            GlTransaction::create($transaction);
+        }
+    }
+
+    /**
+     * Create GL transactions for bank payment (for payments)
+     */
+    private function createBankPaymentGlTransactionsForPayment($payment, $amount, $paymentDate, $description)
+    {
+        $user = auth()->user();
+        $userId = $user ? $user->id : ($this->created_by ?? 1); // Fallback to created_by or default user ID
+        $bankAccount = $payment->bankAccount;
+
+        $transactions = [];
+
+        // 1. Debit Bank Account (or Cash if no bank account)
+        if ($bankAccount) {
+            $transactions[] = [
+                'chart_account_id' => $bankAccount->chart_account_id,
+                'customer_id' => $this->customer_id,
+                'amount' => $amount,
+                'nature' => 'debit',
+                'transaction_id' => $payment->id,
+                'transaction_type' => 'payment',
+                'date' => $paymentDate,
+                'description' => $description,
+                'branch_id' => $this->branch_id,
+                'user_id' => $userId,
+            ];
+        } else {
+            // Cash payment - use default cash account
+            $cashAccountId = \App\Models\SystemSetting::where('key', 'inventory_default_cash_account')->value('value') ?? 1;
+            $transactions[] = [
+                'chart_account_id' => $cashAccountId,
+                'customer_id' => $this->customer_id,
+                'amount' => $amount,
+                'nature' => 'debit',
+                'transaction_id' => $payment->id,
+                'transaction_type' => 'payment',
+                'date' => $paymentDate,
+                'description' => $description,
+                'branch_id' => $this->branch_id,
+                'user_id' => $userId,
+            ];
+        }
+
+        // 2. Credit Accounts Receivable
+        $transactions[] = [
+            'chart_account_id' => $this->customer->receivable_account_id ?? 6, // Trade Receivables (ID 6)
+            'customer_id' => $this->customer_id,
+            'amount' => $amount,
+            'nature' => 'credit',
+            'transaction_id' => $payment->id,
+            'transaction_type' => 'payment',
+            'date' => $paymentDate,
+            'description' => $description,
+            'branch_id' => $this->branch_id,
+            'user_id' => $userId,
         ];
 
         // Create all transactions
@@ -656,47 +927,64 @@ class SalesInvoice extends Model
     /**
      * Create GL transactions for cash deposit payment
      */
-    private function createCashDepositPaymentGlTransactions($journal, $amount, $paymentDate, $description, $cashDeposit)
+    private function createCashDepositPaymentGlTransactions($payment, $amount, $paymentDate, $description)
     {
         $user = auth()->user();
+        $userId = $user ? $user->id : ($this->created_by ?? 1); // Fallback to created_by or default user ID
 
         $transactions = [];
 
-        // 1. Debit Cash Deposit Account
+        // 1. Debit Cash Deposit Account or Customer Balance
+        if ($payment->cash_deposit_id) {
+            // Specific cash deposit
+            $cashDeposit = $payment->cashDeposit;
+            $debitAccountId = $cashDeposit->type->chart_account_id;
+        } else {
+            // Customer balance - find first available cash deposit account
+            $firstDeposit = $this->customer->cashDeposits()
+                ->where('amount', '>', 0)
+                ->with('type')
+                ->first();
+            
+            if ($firstDeposit) {
+                $debitAccountId = $firstDeposit->type->chart_account_id;
+            } else {
+                // Fallback to default cash account
+                $debitAccountId = \App\Models\SystemSetting::where('key', 'inventory_default_cash_account')->value('value') ?? 1;
+            }
+        }
+
         $transactions[] = [
-            'chart_account_id' => $cashDeposit->type->chart_account_id,
+            'chart_account_id' => $debitAccountId,
             'customer_id' => $this->customer_id,
             'amount' => $amount,
             'nature' => 'debit',
-            'transaction_id' => $journal->id,
-            'transaction_type' => 'journal',
+            'transaction_id' => $payment->id,
+            'transaction_type' => 'payment',
             'date' => $paymentDate,
             'description' => $description,
             'branch_id' => $this->branch_id,
-            'user_id' => $user->id,
+            'user_id' => $userId,
         ];
 
         // 2. Credit Accounts Receivable
         $transactions[] = [
-            'chart_account_id' => $this->customer->receivable_account_id ?? 1,
+            'chart_account_id' => $this->customer->receivable_account_id ?? 6, // Trade Receivables (ID 6)
             'customer_id' => $this->customer_id,
             'amount' => $amount,
             'nature' => 'credit',
-            'transaction_id' => $journal->id,
-            'transaction_type' => 'journal',
+            'transaction_id' => $payment->id,
+            'transaction_type' => 'payment',
             'date' => $paymentDate,
             'description' => $description,
             'branch_id' => $this->branch_id,
-            'user_id' => $user->id,
+            'user_id' => $userId,
         ];
 
         // Create all transactions
         foreach ($transactions as $transaction) {
             GlTransaction::create($transaction);
         }
-
-        // Reduce cash deposit balance
-        $cashDeposit->decrement('amount', $amount);
     }
 
     /**
@@ -706,6 +994,20 @@ class SalesInvoice extends Model
     {
         return $this->hasMany(Receipt::class, 'reference')
             ->where('reference_type', 'sales_invoice');
+    }
+
+    /**
+     * Get all payments for this invoice
+     */
+    public function payments()
+    {
+        return $this->hasMany(Payment::class, 'reference', 'invoice_number')
+            ->where('reference_type', 'sales_invoice');
+    }
+
+    public function creditNotes(): HasMany
+    {
+        return $this->hasMany(CreditNote::class);
     }
 
     /**
@@ -769,7 +1071,7 @@ class SalesInvoice extends Model
                 'date' => now(),
                 'description' => $description,
                 'branch_id' => $this->branch_id,
-                'user_id' => $user->id,
+                'user_id' => $userId,
             ];
         } else {
             // Use cash account if no bank account specified
@@ -784,7 +1086,7 @@ class SalesInvoice extends Model
                 'date' => now(),
                 'description' => $description,
                 'branch_id' => $this->branch_id,
-                'user_id' => $user->id,
+                'user_id' => $userId,
             ];
         }
 
@@ -799,7 +1101,7 @@ class SalesInvoice extends Model
             'date' => now(),
             'description' => $description,
             'branch_id' => $this->branch_id,
-            'user_id' => $user->id,
+            'user_id' => $userId,
         ];
 
         // 3. Handle Cash Deposit (if applicable) - Reverse the credit
@@ -816,7 +1118,7 @@ class SalesInvoice extends Model
                     'date' => now(),
                     'description' => $description,
                     'branch_id' => $this->branch_id,
-                    'user_id' => $user->id,
+                    'user_id' => $userId,
                 ];
             }
         }
@@ -855,6 +1157,128 @@ class SalesInvoice extends Model
             return 0;
         }
         
-        return now()->diffInDays($this->due_date);
+        return $this->due_date->diffInDays(now());
+    }
+
+    /**
+     * Calculate early payment discount amount
+     */
+    public function calculateEarlyPaymentDiscount()
+    {
+        if (!$this->early_payment_discount_enabled || $this->balance_due <= 0) {
+            return 0;
+        }
+
+        $earlyPaymentDate = $this->invoice_date->addDays($this->early_payment_days);
+        
+        // Check if current date is within early payment period
+        if (now()->toDateString() <= $earlyPaymentDate->toDateString()) {
+            if ($this->early_payment_discount_type === 'percentage') {
+                return $this->balance_due * ($this->early_payment_discount_rate / 100);
+            } else {
+                return $this->early_payment_discount_rate;
+            }
+        }
+
+        return 0;
+    }
+
+    /**
+     * Calculate late payment fees
+     */
+    public function calculateLatePaymentFees()
+    {
+        if (!$this->late_payment_fees_enabled || $this->balance_due <= 0) {
+            return 0;
+        }
+
+        if (!$this->isOverdue()) {
+            return 0;
+        }
+
+        $overdueDays = $this->getOverdueDays();
+
+        if ($this->late_payment_fees_type === 'monthly') {
+            // Calculate monthly fees (30 days per month)
+            $months = ceil($overdueDays / 30);
+            return $this->balance_due * ($this->late_payment_fees_rate / 100) * $months;
+        } else {
+            // One-time charge
+            return $this->balance_due * ($this->late_payment_fees_rate / 100);
+        }
+    }
+
+    /**
+     * Get the amount due with early payment discount applied
+     */
+    public function getAmountDueWithEarlyDiscount()
+    {
+        $earlyDiscount = $this->calculateEarlyPaymentDiscount();
+        return max(0, $this->balance_due - $earlyDiscount);
+    }
+
+    /**
+     * Get the amount due with late payment fees applied
+     */
+    public function getAmountDueWithLateFees()
+    {
+        $lateFees = $this->calculateLatePaymentFees();
+        return $this->balance_due + $lateFees;
+    }
+
+    /**
+     * Check if early payment discount is still valid
+     */
+    public function isEarlyPaymentDiscountValid()
+    {
+        if (!$this->early_payment_discount_enabled) {
+            return false;
+        }
+
+        $earlyPaymentDate = $this->invoice_date->addDays($this->early_payment_days);
+        return now()->toDateString() <= $earlyPaymentDate->toDateString();
+    }
+
+    /**
+     * Get early payment discount expiry date
+     */
+    public function getEarlyPaymentDiscountExpiryDate()
+    {
+        if (!$this->early_payment_discount_enabled) {
+            return null;
+        }
+
+        return $this->invoice_date->addDays($this->early_payment_days);
+    }
+
+    /**
+     * Get early payment discount text
+     */
+    public function getEarlyPaymentDiscountText()
+    {
+        if (!$this->early_payment_discount_enabled) {
+            return 'No early payment discount';
+        }
+
+        $type = $this->early_payment_discount_type === 'percentage' ? '%' : 'TSh';
+        $rate = $this->early_payment_discount_rate;
+        $days = $this->early_payment_days;
+
+        return "{$rate}{$type} discount if paid within {$days} days";
+    }
+
+    /**
+     * Get late payment fees text
+     */
+    public function getLatePaymentFeesText()
+    {
+        if (!$this->late_payment_fees_enabled) {
+            return 'No late payment fees';
+        }
+
+        $type = $this->late_payment_fees_type === 'monthly' ? 'monthly' : 'one-time';
+        $rate = $this->late_payment_fees_rate;
+
+        return "{$rate}% {$type} fee for late payment";
     }
 }

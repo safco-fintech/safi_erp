@@ -91,8 +91,6 @@ class MenuSeeder extends Seeder
                     ['name' => 'Bank reconciliation', 'route' => 'accounting.bank-reconciliation.index'],
                     ['name' => 'Bill purchases', 'route' => 'accounting.bill-purchases'],
                     ['name' => 'Budget', 'route' => 'accounting.budgets.index'],
-                    ['name' => 'Fees', 'route' => 'accounting.fees.index'],
-                    ['name' => 'Penalties', 'route' => 'accounting.penalties.index'],
                 ],
                 'hiddenRoutes' => [
                     'accounting.chart-accounts.create',

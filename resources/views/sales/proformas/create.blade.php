@@ -179,10 +179,10 @@
                             <option value="{{ $item->id }}" 
                                     data-name="{{ $item->name }}" 
                                     data-code="{{ $item->code }}"
-                                    data-price="{{ $item->selling_price }}"
+                                    data-price="{{ $item->unit_price }}"
                                     data-stock="{{ $item->current_stock }}"
                                     data-unit="{{ $item->unit_of_measure }}">
-                                {{ $item->name }} ({{ $item->code }}) - Stock: {{ $item->current_stock }}
+                                {{ $item->name }} ({{ $item->code }}) - Price: {{ number_format($item->unit_price, 2) }} - Stock: {{ $item->current_stock }}
                             </option>
                         @endforeach
                     </select>

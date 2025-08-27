@@ -227,9 +227,16 @@ $(document).ready(function() {
                         }
                     },
                     error: function(xhr) {
+                        let errorMessage = 'An error occurred while deleting the invoice.';
+                        
+                        // Try to get the error message from the response
+                        if (xhr.responseJSON && xhr.responseJSON.message) {
+                            errorMessage = xhr.responseJSON.message;
+                        }
+                        
                         Swal.fire(
                             'Error!',
-                            'An error occurred while deleting the invoice.',
+                            errorMessage,
                             'error'
                         );
                     }

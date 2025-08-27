@@ -26,7 +26,7 @@ class Item extends Model
         'unit_of_measure',
         'item_type',
         'cost_price',
-        'selling_price',
+        'unit_price',
         'current_stock',
         'minimum_stock',
         'maximum_stock',
@@ -50,7 +50,7 @@ class Item extends Model
 
     protected $casts = [
         'cost_price' => 'decimal:2',
-        'selling_price' => 'decimal:2',
+        'unit_price' => 'decimal:2',
         'current_stock' => 'decimal:2',
         'minimum_stock' => 'integer',
         'maximum_stock' => 'integer',
@@ -64,6 +64,14 @@ class Item extends Model
     ];
 
     protected $dates = ['deleted_at'];
+
+    /**
+     * Get the encoded ID for this item
+     */
+    public function getEncodedIdAttribute()
+    {
+        return Hashids::encode($this->id);
+    }
 
     // Relationships
     public function branch()
@@ -163,9 +171,9 @@ class Item extends Model
     public function getActionsAttribute()
     {
         $actions = '<div class="btn-group" role="group">';
-        $actions .= '<a href="' . route('inventory.items.show', $this->hash_id) . '" class="btn btn-sm btn-outline-info" title="View"><i class="bx bx-show"></i></a>';
-        $actions .= '<a href="' . route('inventory.items.edit', $this->hash_id) . '" class="btn btn-sm btn-outline-primary" title="Edit"><i class="bx bx-edit"></i></a>';
-        $actions .= '<button type="button" class="btn btn-sm btn-outline-danger delete-btn" data-id="' . $this->hash_id . '" title="Delete"><i class="bx bx-trash"></i></button>';
+        $actions .= '<a href="' . route('inventory.items.show', $this->encoded_id) . '" class="btn btn-sm btn-outline-info" title="View"><i class="bx bx-show"></i></a>';
+        $actions .= '<a href="' . route('inventory.items.edit', $this->encoded_id) . '" class="btn btn-sm btn-outline-primary" title="Edit"><i class="bx bx-edit"></i></a>';
+        $actions .= '<button type="button" class="btn btn-sm btn-outline-danger delete-btn" data-id="' . $this->encoded_id . '" title="Delete"><i class="bx bx-trash"></i></button>';
         $actions .= '</div>';
         
         return $actions;

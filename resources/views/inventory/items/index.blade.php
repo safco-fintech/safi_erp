@@ -127,7 +127,7 @@
 
                     <div class="alert alert-info">
                         <i class="bx bx-info-circle me-2"></i>
-                        <strong>CSV Format:</strong> Your CSV file should contain columns: <code>name, code, description, unit_of_measure, cost_price, selling_price, minimum_stock, maximum_stock, reorder_level</code>
+                        <strong>CSV Format:</strong> Your CSV file should contain columns: <code>name, code, description, unit_of_measure, cost_price, unit_price, minimum_stock, maximum_stock, reorder_level</code>
                         <br>
                         <small>The inventory account, sales account, and cost account will be taken from the inventory settings defaults.</small>
                     </div>
@@ -170,7 +170,7 @@
                 {data: 'category_name', name: 'category.name'},
                 {data: 'location_name', name: 'location.name'},
                 {data: 'cost_price', name: 'cost_price'},
-                {data: 'selling_price', name: 'selling_price'},
+                {data: 'unit_price', name: 'unit_price'},
                 {data: 'current_stock', name: 'current_stock'},
                 {data: 'status_badge', name: 'is_active', orderable: false, searchable: false},
                 {data: 'actions', name: 'actions', orderable: false, searchable: false}

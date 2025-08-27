@@ -22,8 +22,24 @@
                             <i class="bx bx-money me-1"></i>Record Payment
                         </a>
                         @endif
+                        @if($invoice->late_payment_fees_enabled && $invoice->isOverdue() && $invoice->calculateLatePaymentFees() > 0)
+                        <form method="POST" action="{{ route('sales.invoices.apply-late-fees', $invoice->encoded_id) }}" style="display: inline;">
+                            @csrf
+                            <button type="submit" class="btn btn-warning" onclick="return confirm('Are you sure you want to apply late payment fees? This action cannot be undone.')">
+                                <i class="bx bx-time me-1"></i>Apply Late Fees
+                            </button>
+                        </form>
+                        @endif
+                        @if($invoice->customer->email)
+                        <button type="button" class="btn btn-info" onclick="sendInvoiceEmail()">
+                            <i class="bx bx-envelope me-1"></i>Send Email
+                        </button>
+                        @endif
                         <a href="{{ route('sales.invoices.edit', $invoice->encoded_id) }}" class="btn btn-primary">
                             <i class="bx bx-edit me-1"></i>Edit Invoice
+                        </a>
+                        <a href="{{ route('sales.invoices.export-pdf', $invoice->encoded_id) }}" class="btn btn-info" target="_blank">
+                            <i class="bx bx-download me-1"></i>Export PDF
                         </a>
                         <a href="{{ route('sales.invoices.index') }}" class="btn btn-secondary">
                             <i class="bx bx-arrow-back me-1"></i>Back to Invoices
@@ -207,6 +223,46 @@
                             <span>{{ number_format($invoice->withholding_tax_amount, 2) }}</span>
                         </div>
                         @endif
+
+                        <!-- Early Payment Discount Information -->
+                        @if($invoice->early_payment_discount_enabled)
+                        <div class="d-flex justify-content-between mb-2">
+                            <span>Early Payment Discount:</span>
+                            <span class="text-success">-{{ number_format($invoice->calculateEarlyPaymentDiscount(), 2) }}</span>
+                        </div>
+                        <div class="d-flex justify-content-between mb-2">
+                            <span class="text-muted small">Early Payment Terms:</span>
+                            <span class="text-muted small">{{ $invoice->getEarlyPaymentDiscountText() }}</span>
+                        </div>
+                        @if($invoice->isEarlyPaymentDiscountValid())
+                        <div class="d-flex justify-content-between mb-2">
+                            <span class="text-success small">Early Payment Valid Until:</span>
+                            <span class="text-success small">{{ $invoice->getEarlyPaymentDiscountExpiryDate()->format('d M Y') }}</span>
+                        </div>
+                        @else
+                        <div class="d-flex justify-content-between mb-2">
+                            <span class="text-danger small">Early Payment Expired:</span>
+                            <span class="text-danger small">{{ $invoice->getEarlyPaymentDiscountExpiryDate()->format('d M Y') }}</span>
+                        </div>
+                        @endif
+                        @endif
+
+                        <!-- Late Payment Fees Information -->
+                        @if($invoice->late_payment_fees_enabled && $invoice->isOverdue())
+                        <div class="d-flex justify-content-between mb-2">
+                            <span>Late Payment Fees:</span>
+                            <span class="text-danger">+{{ number_format($invoice->calculateLatePaymentFees(), 2) }}</span>
+                        </div>
+                        <div class="d-flex justify-content-between mb-2">
+                            <span class="text-muted small">Late Payment Terms:</span>
+                            <span class="text-muted small">{{ $invoice->getLatePaymentFeesText() }}</span>
+                        </div>
+                        <div class="d-flex justify-content-between mb-2">
+                            <span class="text-danger small">Overdue Days:</span>
+                            <span class="text-danger small">{{ $invoice->getOverdueDays() }} days</span>
+                        </div>
+                        @endif
+
                         <hr>
                         <div class="d-flex justify-content-between fw-bold">
                             <span>Total Amount:</span>
@@ -220,6 +276,51 @@
                         <div class="d-flex justify-content-between fw-bold text-primary">
                             <span>Balance Due:</span>
                             <span>{{ number_format($invoice->balance_due, 2) }}</span>
+                        </div>
+
+                        <!-- Final Amount with Early Payment Discount or Late Payment Fees -->
+                        @if($invoice->early_payment_discount_enabled && $invoice->isEarlyPaymentDiscountValid() && $invoice->calculateEarlyPaymentDiscount() > 0)
+                        <div class="d-flex justify-content-between fw-bold text-success">
+                            <span>Amount Due with Early Payment Discount:</span>
+                            <span>{{ number_format($invoice->getAmountDueWithEarlyDiscount(), 2) }}</span>
+                        </div>
+                        @endif
+
+                        @if($invoice->late_payment_fees_enabled && $invoice->isOverdue() && $invoice->calculateLatePaymentFees() > 0)
+                        <div class="d-flex justify-content-between fw-bold text-danger">
+                            <span>Amount Due with Late Payment Fees:</span>
+                            <span>{{ number_format($invoice->getAmountDueWithLateFees(), 2) }}</span>
+                        </div>
+                        @endif
+                        
+                        <!-- Payment Progress Bar -->
+                        @php
+                            $paymentPercentage = $invoice->total_amount > 0 ? ($invoice->paid_amount / $invoice->total_amount) * 100 : 0;
+                            $paymentPercentage = round($paymentPercentage, 1);
+                        @endphp
+                        <div class="mt-3">
+                            <div class="d-flex justify-content-between align-items-center mb-2">
+                                <span class="text-muted small">Payment Progress</span>
+                                <span class="text-muted small fw-bold">{{ $paymentPercentage }}%</span>
+                            </div>
+                            <div class="progress" style="height: 8px;">
+                                <div class="progress-bar 
+                                    @if($paymentPercentage >= 100) bg-success
+                                    @elseif($paymentPercentage >= 75) bg-info
+                                    @elseif($paymentPercentage >= 50) bg-warning
+                                    @else bg-danger
+                                    @endif" 
+                                    role="progressbar" 
+                                    style="width: {{ $paymentPercentage }}%" 
+                                    aria-valuenow="{{ $paymentPercentage }}" 
+                                    aria-valuemin="0" 
+                                    aria-valuemax="100">
+                                </div>
+                            </div>
+                            <div class="d-flex justify-content-between mt-1">
+                                <small class="text-muted">TZS {{ number_format($invoice->paid_amount, 2) }}</small>
+                                <small class="text-muted">TZS {{ number_format($invoice->total_amount, 2) }}</small>
+                            </div>
                         </div>
                     </div>
                 </div>
@@ -283,7 +384,7 @@
         @endif
 
         <!-- Payment History -->
-        @if($invoice->receipts()->count() > 0)
+        @if($invoice->receipts()->count() > 0 || $invoice->payments()->count() > 0)
         <div class="row">
             <div class="col-12">
                 <div class="card">
@@ -306,29 +407,102 @@
                                     </tr>
                                 </thead>
                                 <tbody>
-                                    @foreach($invoice->receipts()->with(['user', 'bankAccount'])->orderBy('date', 'desc')->get() as $receipt)
+                                    @php
+                                        // Get both payments and receipts for this invoice
+                                        $payments = $invoice->payments()->with(['user', 'bankAccount', 'cashDeposit.type'])->get();
+                                        $receipts = $invoice->receipts()->with(['user', 'bankAccount'])->get();
+                                        
+                                        // Combine and sort by date
+                                        $allPayments = collect();
+                                        
+                                        // Add payments
+                                        foreach($payments as $payment) {
+                                            $allPayments->push([
+                                                'type' => 'payment',
+                                                'data' => $payment,
+                                                'date' => $payment->date,
+                                                'amount' => $payment->amount,
+                                                'description' => $payment->description,
+                                                'user' => $payment->user,
+                                                'bank_account_id' => $payment->bank_account_id,
+                                                'cash_deposit_id' => $payment->cash_deposit_id,
+                                                'bank_account' => $payment->bankAccount,
+                                                'approved' => $payment->approved,
+                                                'id' => $payment->id,
+                                                'encoded_id' => $payment->hash_id
+                                            ]);
+                                        }
+                                        
+                                        // Add receipts
+                                        foreach($receipts as $receipt) {
+                                            $allPayments->push([
+                                                'type' => 'receipt',
+                                                'data' => $receipt,
+                                                'date' => $receipt->date,
+                                                'amount' => $receipt->amount,
+                                                'description' => $receipt->description,
+                                                'user' => $receipt->user,
+                                                'bank_account_id' => $receipt->bank_account_id,
+                                                'cash_deposit_id' => null,
+                                                'bank_account' => $receipt->bankAccount,
+                                                'approved' => $receipt->approved,
+                                                'id' => $receipt->id,
+                                                'encoded_id' => $receipt->id
+                                            ]);
+                                        }
+                                        
+                                        $allPayments = $allPayments->sortByDesc('date');
+                                    @endphp
+                                    
+                                    @foreach($allPayments as $payment)
                                     <tr>
-                                        <td>{{ $receipt->date->format('M d, Y') }}</td>
-                                        <td class="text-end">{{ number_format($receipt->amount, 2) }}</td>
+                                        <td>{{ $payment['date']->format('M d, Y') }}</td>
+                                        <td class="text-end">{{ number_format($payment['amount'], 2) }}</td>
                                         <td>
-                                            @if($receipt->bankAccount)
-                                                <span class="badge bg-primary">{{ $receipt->bankAccount->name }}</span>
+                                            @if($payment['type'] === 'payment')
+                                                @if($payment['cash_deposit_id'])
+                                                    <span class="badge bg-info">Cash Deposit</span>
+                                                @else
+                                                    <span class="badge bg-info">Cash Deposit (Customer Balance)</span>
+                                                @endif
                                             @else
-                                                <span class="badge bg-success">Cash</span>
+                                                @if($payment['bank_account_id'])
+                                                    <span class="badge bg-primary">{{ $payment['bank_account']->name ?? 'Bank' }}</span>
+                                                @else
+                                                    <span class="badge bg-success">Cash</span>
+                                                @endif
                                             @endif
                                         </td>
-                                        <td>{{ $receipt->description ?? 'Payment for Invoice #' . $invoice->invoice_number }}</td>
-                                        <td>{{ $receipt->user->name }}</td>
+                                        <td>{{ $payment['description'] ?? 'Payment for Invoice #' . $invoice->invoice_number }}</td>
+                                        <td>{{ $payment['user']->name }}</td>
                                         <td>
-                                            @if($receipt->approved)
-                                            <button type="button" class="btn btn-sm btn-warning" 
-                                                    onclick="reversePayment({{ $receipt->id }})" 
-                                                    title="Reverse Payment">
-                                                <i class="bx bx-undo"></i>
-                                            </button>
-                                            @else
-                                            <span class="badge bg-danger">Reversed</span>
-                                            @endif
+                                            <div class="btn-group" role="group">
+                                                @if($payment['type'] === 'payment')
+                                                <a href="{{ route('sales.invoices.payment.edit', $payment['encoded_id']) }}" 
+                                                   class="btn btn-sm btn-primary me-1" title="Edit Payment">
+                                                    <i class="bx bx-edit me-1"></i>Edit
+                                                </a>
+                                                @elseif($payment['type'] === 'receipt')
+                                                <a href="{{ route('sales.invoices.receipt.edit', $payment['id']) }}" 
+                                                   class="btn btn-sm btn-primary me-1" title="Edit Receipt">
+                                                    <i class="bx bx-edit me-1"></i>Edit
+                                                </a>
+                                                @endif
+                                                @if($payment['approved'])
+                                                <button type="button" class="btn btn-sm btn-warning me-1" 
+                                                        onclick="reversePayment({{ $payment['id'] }})" 
+                                                        title="Reverse Payment">
+                                                    <i class="bx bx-undo"></i>
+                                                </button>
+                                                <button type="button" class="btn btn-sm btn-danger" 
+                                                        onclick="deletePayment('{{ $payment['type'] }}', {{ $payment['id'] }}, '{{ $payment['encoded_id'] }}')" 
+                                                        title="Delete Payment">
+                                                    <i class="bx bx-trash"></i>
+                                                </button>
+                                                @else
+                                                <span class="badge bg-danger">Reversed</span>
+                                                @endif
+                                            </div>
                                         </td>
                                     </tr>
                                     @endforeach
@@ -359,24 +533,6 @@
                     </div>
                     <div class="card-body">
                         <div class="d-flex gap-2">
-                            @if($invoice->status === 'draft')
-                            <button type="button" class="btn btn-success" onclick="updateStatus('sent')">
-                                <i class="bx bx-send me-1"></i>Mark as Sent
-                            </button>
-                            @endif
-                            
-                            @if($invoice->status === 'sent')
-                            <button type="button" class="btn btn-success" onclick="updateStatus('paid')">
-                                <i class="bx bx-check me-1"></i>Mark as Paid
-                            </button>
-                            @endif
-                            
-                            @if($invoice->status !== 'cancelled')
-                            <button type="button" class="btn btn-warning" onclick="updateStatus('cancelled')">
-                                <i class="bx bx-x me-1"></i>Cancel Invoice
-                            </button>
-                            @endif
-                            
                             <button type="button" class="btn btn-danger" onclick="deleteInvoice()">
                                 <i class="bx bx-trash me-1"></i>Delete Invoice
                             </button>
@@ -390,28 +546,7 @@
 
 @push('scripts')
 <script>
-function updateStatus(status) {
-    var statusText = status.charAt(0).toUpperCase() + status.slice(1);
-    
-    Swal.fire({
-        title: 'Update Status',
-        text: `Are you sure you want to mark this invoice as ${statusText}?`,
-        icon: 'question',
-        showCancelButton: true,
-        confirmButtonColor: '#3085d6',
-        cancelButtonColor: '#d33',
-        confirmButtonText: 'Yes, update it!'
-    }).then((result) => {
-        if (result.isConfirmed) {
-            // TODO: Implement status update functionality
-            Swal.fire(
-                'Updated!',
-                `Invoice status has been updated to ${statusText}.`,
-                'success'
-            );
-        }
-    });
-}
+
 
 function deleteInvoice() {
     Swal.fire({
@@ -448,9 +583,96 @@ function deleteInvoice() {
                     }
                 },
                 error: function(xhr) {
+                    let errorMessage = 'An error occurred while deleting the invoice.';
+                    
+                    // Try to get the error message from the response
+                    if (xhr.responseJSON && xhr.responseJSON.message) {
+                        errorMessage = xhr.responseJSON.message;
+                    }
+                    
                     Swal.fire(
                         'Error!',
-                        'An error occurred while deleting the invoice.',
+                        errorMessage,
+                        'error'
+                    );
+                }
+            });
+        }
+    });
+}
+
+function sendInvoiceEmail() {
+    Swal.fire({
+        title: 'Send Invoice Email',
+        html: `
+            <div class="text-start">
+                <div class="mb-3">
+                    <label for="email_subject" class="form-label">Subject</label>
+                    <input type="text" id="email_subject" class="form-control" value="Invoice #{{ $invoice->invoice_number }} from {{ config('app.name') }}" placeholder="Email subject">
+                </div>
+                <div class="mb-3">
+                    <label for="email_message" class="form-label">Message</label>
+                    <textarea id="email_message" class="form-control" rows="4" placeholder="Email message">Please find attached invoice #{{ $invoice->invoice_number }} for your records.</textarea>
+                </div>
+                <div class="mb-3">
+                    <label for="email_address" class="form-label">Email Address</label>
+                    <input type="email" id="email_address" class="form-control" value="{{ $invoice->customer->email }}" placeholder="Email address">
+                </div>
+            </div>
+        `,
+        showCancelButton: true,
+        confirmButtonColor: '#3085d6',
+        cancelButtonColor: '#d33',
+        confirmButtonText: 'Send Email',
+        cancelButtonText: 'Cancel',
+        preConfirm: () => {
+            const subject = document.getElementById('email_subject').value;
+            const message = document.getElementById('email_message').value;
+            const email = document.getElementById('email_address').value;
+            
+            if (!email) {
+                Swal.showValidationMessage('Email address is required');
+                return false;
+            }
+            
+            return { subject, message, email };
+        }
+    }).then((result) => {
+        if (result.isConfirmed) {
+            $.ajax({
+                url: '{{ route("sales.invoices.send-email", $invoice->encoded_id) }}',
+                type: 'POST',
+                data: {
+                    _token: '{{ csrf_token() }}',
+                    subject: result.value.subject,
+                    message: result.value.message,
+                    email: result.value.email
+                },
+                success: function(response) {
+                    if (response.success) {
+                        Swal.fire(
+                            'Sent!',
+                            response.message,
+                            'success'
+                        );
+                    } else {
+                        Swal.fire(
+                            'Error!',
+                            response.message,
+                            'error'
+                        );
+                    }
+                },
+                error: function(xhr) {
+                    let errorMessage = 'An error occurred while sending the email.';
+                    
+                    if (xhr.responseJSON && xhr.responseJSON.message) {
+                        errorMessage = xhr.responseJSON.message;
+                    }
+                    
+                    Swal.fire(
+                        'Error!',
+                        errorMessage,
                         'error'
                     );
                 }
@@ -497,6 +719,70 @@ function reversePayment(receiptId) {
                     Swal.fire(
                         'Error!',
                         'An error occurred while reversing the payment.',
+                        'error'
+                    );
+                }
+            });
+        }
+    });
+}
+
+function deletePayment(paymentType, paymentId, encodedId) {
+    Swal.fire({
+        title: 'Delete Payment',
+        text: 'Are you sure you want to delete this payment? This action cannot be undone.',
+        icon: 'warning',
+        showCancelButton: true,
+        confirmButtonColor: '#d33',
+        cancelButtonColor: '#3085d6',
+        confirmButtonText: 'Yes, delete it!'
+    }).then((result) => {
+        if (result.isConfirmed) {
+            let url;
+            let data = {
+                _token: '{{ csrf_token() }}'
+            };
+            
+            if (paymentType === 'payment') {
+                // Delete payment record
+                url = '{{ route("sales.invoices.delete-invoice-payment", ":encodedId") }}'.replace(':encodedId', encodedId);
+            } else {
+                // Delete receipt record
+                url = '{{ route("sales.invoices.delete-payment", $invoice->encoded_id) }}';
+                data.receipt_id = paymentId;
+            }
+            
+            $.ajax({
+                url: url,
+                type: 'DELETE',
+                data: data,
+                success: function(response) {
+                    if (response.success) {
+                        Swal.fire(
+                            'Deleted!',
+                            'Payment has been deleted successfully.',
+                            'success'
+                        ).then(() => {
+                            location.reload();
+                        });
+                    } else {
+                        Swal.fire(
+                            'Error!',
+                            response.message || 'An error occurred while deleting the payment.',
+                            'error'
+                        );
+                    }
+                },
+                error: function(xhr) {
+                    let errorMessage = 'An error occurred while deleting the payment.';
+                    
+                    if (xhr.responseJSON && xhr.responseJSON.message) {
+                        errorMessage = xhr.responseJSON.message;
+                    }
+                    
+                    Swal.fire(
+                        'Error!',
+                        errorMessage,
                         'error'
                     );
                 }

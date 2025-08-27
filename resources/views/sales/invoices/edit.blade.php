@@ -93,8 +93,94 @@
                                     <div class="mb-3">
                                 <label for="payment_days" class="form-label">Payment Days <span class="text-danger">*</span></label>
                                 <input type="number" class="form-control" id="payment_days" name="payment_days" 
-                                       value="{{ old('payment_days', $invoice->payment_days ?? 30) }}" min="0" required>
+                                       value="{{ old('payment_days', $invoice->payment_days) }}" min="0" required>
                                 <div class="invalid-feedback"></div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Payment Terms Configuration -->
+                    <div class="row mt-3">
+                        <div class="col-md-6">
+                            <div class="card">
+                                <div class="card-header">
+                                    <h6 class="mb-0">Early Payment Discount</h6>
+                                </div>
+                                <div class="card-body">
+                                    <div class="mb-3">
+                                        <div class="form-check">
+                                            <input type="hidden" name="early_payment_discount_enabled" value="0">
+                                            <input class="form-check-input" type="checkbox" id="early_payment_discount_enabled" name="early_payment_discount_enabled" value="1" {{ $invoice->early_payment_discount_enabled ? 'checked' : '' }}>
+                                            <label class="form-check-label" for="early_payment_discount_enabled">
+                                                Early payment discount
+                                            </label>
+                                        </div>
+                                    </div>
+                                    <div id="early_payment_discount_fields" style="{{ $invoice->early_payment_discount_enabled ? '' : 'display: none;' }}">
+                                        <div class="row">
+                                            <div class="col-md-4">
+                                                <label for="early_payment_discount_type" class="form-label">Type</label>
+                                                <select class="form-select" id="early_payment_discount_type" name="early_payment_discount_type">
+                                                    <option value="percentage" {{ ($invoice->early_payment_discount_type ?? 'percentage') == 'percentage' ? 'selected' : '' }}>Percentage</option>
+                                                    <option value="fixed" {{ ($invoice->early_payment_discount_type ?? 'percentage') == 'fixed' ? 'selected' : '' }}>Fixed Amount</option>
+                                                </select>
+                                            </div>
+                                            <div class="col-md-4">
+                                                <label for="early_payment_discount_rate" class="form-label">Rate/Amount</label>
+                                                <div class="input-group">
+                                                    <input type="number" class="form-control" id="early_payment_discount_rate" name="early_payment_discount_rate" 
+                                                           value="{{ $invoice->early_payment_discount_rate ?? 0 }}" step="0.01" min="0" placeholder="0">
+                                                    <span class="input-group-text" id="early-discount-unit">{{ ($invoice->early_payment_discount_type ?? 'percentage') == 'percentage' ? '%' : 'TSh' }}</span>
+                                                </div>
+                                            </div>
+                                            <div class="col-md-4">
+                                                <label for="early_payment_days" class="form-label">If paid within</label>
+                                                <div class="input-group">
+                                                    <input type="number" class="form-control" id="early_payment_days" name="early_payment_days" 
+                                                           value="{{ $invoice->early_payment_days ?? 0 }}" min="0" placeholder="0">
+                                                    <span class="input-group-text">days</span>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="card">
+                                <div class="card-header">
+                                    <h6 class="mb-0">Late Payment Fees</h6>
+                                </div>
+                                <div class="card-body">
+                                    <div class="mb-3">
+                                        <div class="form-check">
+                                            <input type="hidden" name="late_payment_fees_enabled" value="0">
+                                            <input class="form-check-input" type="checkbox" id="late_payment_fees_enabled" name="late_payment_fees_enabled" value="1" {{ $invoice->late_payment_fees_enabled ? 'checked' : '' }}>
+                                            <label class="form-check-label" for="late_payment_fees_enabled">
+                                                Late payment fees
+                                            </label>
+                                        </div>
+                                    </div>
+                                    <div id="late_payment_fees_fields" style="{{ $invoice->late_payment_fees_enabled ? '' : 'display: none;' }}">
+                                        <div class="row">
+                                            <div class="col-md-6">
+                                                <label for="late_payment_fees_type" class="form-label">Type</label>
+                                                <select class="form-select" id="late_payment_fees_type" name="late_payment_fees_type">
+                                                    <option value="monthly" {{ ($invoice->late_payment_fees_type ?? 'monthly') == 'monthly' ? 'selected' : '' }}>Charge monthly</option>
+                                                    <option value="one_time" {{ ($invoice->late_payment_fees_type ?? 'monthly') == 'one_time' ? 'selected' : '' }}>One-time charge</option>
+                                                </select>
+                                            </div>
+                                            <div class="col-md-6">
+                                                <label for="late_payment_fees_rate" class="form-label">Rate</label>
+                                                <div class="input-group">
+                                                    <input type="number" class="form-control" id="late_payment_fees_rate" name="late_payment_fees_rate" 
+                                                           value="{{ $invoice->late_payment_fees_rate ?? 0 }}" step="0.01" min="0" placeholder="0">
+                                                    <span class="input-group-text">%</span>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
                             </div>
                         </div>
                     </div>
@@ -114,14 +200,13 @@
                                 <table class="table" id="items-table">
                                     <thead>
                                         <tr>
-                                            <th width="20%">Item</th>
-                                            <th width="12%">Quantity</th>
-                                            <th width="12%">Unit Price</th>
-                                            <th width="10%">Discount</th>
-                                            <th width="10%">VAT</th>
-                                            <th width="12%">Total</th>
+                                            <th width="25%">Item</th>
+                                            <th width="15%">Quantity</th>
+                                            <th width="15%">Unit Price</th>
+                                            <th width="15%">VAT</th>
+                                            <th width="15%">Total</th>
                                             <th width="10%">Action</th>
-                                            <th width="4%"></th>
+                                            <th width="5%"></th>
                                         </tr>
                                     </thead>
                                     <tbody id="items-tbody">
@@ -129,37 +214,37 @@
                                     </tbody>
                                     <tfoot>
                                         <tr>
-                                            <td colspan="5" class="text-end"><strong>Subtotal:</strong></td>
+                                            <td colspan="4" class="text-end"><strong>Subtotal:</strong></td>
                                             <td><strong id="subtotal">{{ number_format($invoice->subtotal, 2) }}</strong></td>
                                             <td></td>
                                             <td></td>
                                         </tr>
                                         <input type="hidden" name="subtotal" id="subtotal-input" value="{{ $invoice->subtotal }}">
                                         <tr id="vat-row" style="display: none;">
-                                            <td colspan="5" class="text-end"><strong>VAT Amount:</strong></td>
+                                            <td colspan="4" class="text-end"><strong>VAT Amount:</strong></td>
                                             <td><strong id="vat-amount">{{ number_format($invoice->vat_amount, 2) }}</strong></td>
                                             <td></td>
                                             <td></td>
                                         </tr>
                                         <input type="hidden" name="vat_amount" id="vat-amount-input" value="{{ $invoice->vat_amount }}">
                                         <tr id="withholding-tax-row" style="display: none;">
-                                            <td colspan="5" class="text-end"><strong>Withholding Tax (<span id="withholding-tax-rate-display">0</span>%):</strong></td>
+                                            <td colspan="4" class="text-end"><strong>Withholding Tax (<span id="withholding-tax-rate-display">0</span>%):</strong></td>
                                             <td><strong id="withholding-tax-amount">{{ number_format($invoice->withholding_tax_amount, 2) }}</strong></td>
                                             <td></td>
                                             <td></td>
                                         </tr>
                                         <input type="hidden" name="withholding_tax_amount" id="withholding-tax-amount-input" value="{{ $invoice->withholding_tax_amount }}">
                                         <tr>
-                                            <td colspan="5" class="text-end"><strong>Total Discount:</strong></td>
+                                            <td colspan="4" class="text-end"><strong>Discount:</strong></td>
                                             <td>
                                                 <input type="number" class="form-control" id="discount_amount" name="discount_amount" 
-                                                       value="0" step="0.01" min="0" placeholder="0.00" readonly>
+                                                       value="{{ $invoice->discount_amount ?? 0 }}" step="0.01" min="0" placeholder="0.00">
                                             </td>
                                             <td></td>
                                             <td></td>
                                         </tr>
                                         <tr class="table-info">
-                                            <td colspan="5" class="text-end"><strong>Total Amount:</strong></td>
+                                            <td colspan="4" class="text-end"><strong>Total Amount:</strong></td>
                                             <td><strong id="total-amount">{{ number_format($invoice->total_amount, 2) }}</strong></td>
                                             <td></td>
                                             <td></td>
@@ -261,18 +346,18 @@
             <div class="modal-body">
                 <div class="mb-3">
                     <label for="modal_item_id" class="form-label">Select Item</label>
-                    <select class="form-select select2-modal" id="modal_item_id">
+                                        <select class="form-select select2-modal" id="modal_item_id">
                         <option value="">Choose an item...</option>
-                        @foreach($inventoryItems as $item)
+                        @foreach($items as $item)
                             <option value="{{ $item->id }}" 
-                                    data-name="{{ $item->name }}" 
+                                    data-name="{{ $item->name }}"
                                     data-code="{{ $item->code }}"
-                                    data-price="{{ $item->selling_price }}"
-                                    data-stock="{{ $item->available_stock }}"
+                                    data-price="{{ $item->unit_price }}"
+                                    data-stock="{{ $item->current_stock }}"
                                     data-unit="{{ $item->unit_of_measure }}"
                                     data-vat-rate="{{ $item->vat_rate ?? 18 }}"
                                     data-vat-type="{{ $item->vat_type ?? 'inclusive' }}">
-                                {{ $item->name }} ({{ $item->code }}) - Stock: {{ $item->available_stock }}
+                                {{ $item->name }} ({{ $item->code }}) - Price: {{ number_format($item->unit_price, 2) }} - Stock: {{ $item->current_stock }}
                             </option>
                         @endforeach
                     </select>
@@ -309,23 +394,6 @@
                         </div>
                     </div>
                 </div>
-                <div class="row">
-                    <div class="col-md-6">
-                        <div class="mb-3">
-                            <label for="modal_discount_type" class="form-label">Discount Type</label>
-                            <select class="form-select" id="modal_discount_type">
-                                <option value="percentage">Percentage</option>
-                                <option value="fixed">Fixed Amount</option>
-                            </select>
-                        </div>
-                    </div>
-                    <div class="col-md-6">
-                        <div class="mb-3">
-                            <label for="modal_discount_rate" class="form-label">Discount Rate/Amount</label>
-                            <input type="number" class="form-control" id="modal_discount_rate" value="0" step="0.01" min="0">
-                        </div>
-                    </div>
-                </div>
                 <div class="mb-3">
                     <label for="modal_notes" class="form-label">Notes</label>
                     <textarea class="form-control" id="modal_notes" rows="2" placeholder="Optional notes for this item..."></textarea>
@@ -348,6 +416,9 @@
 @push('scripts')
 <script>
 $(document).ready(function() {
+    // Initialize item counter
+    let itemCounter = {{ count($invoice->items) }};
+    
     // Initialize Select2
     $('.select2-single').select2({
         theme: 'bootstrap-5',
@@ -373,22 +444,48 @@ $(document).ready(function() {
             $('#modal_unit_price').val(selectedOption.data('price'));
             $('#modal_vat_rate').val(selectedOption.data('vat-rate'));
             $('#modal_vat_type').val(selectedOption.data('vat-type'));
+            
+            // Set max quantity to available stock
+            const availableStock = selectedOption.data('stock');
+            $('#modal_quantity').attr('max', availableStock);
+            
+            // Show stock information
+            const itemName = selectedOption.data('name');
+            if (availableStock <= 0) {
+                alert(`Warning: ${itemName} is out of stock!`);
+            } else if (availableStock <= 10) {
+                alert(`Warning: ${itemName} has low stock (${availableStock} available)`);
+            }
+            
             calculateModalLineTotal();
         }
     });
 
-    // Calculate modal line total on input change
-    $('#modal_quantity, #modal_unit_price, #modal_vat_rate, #modal_discount_rate').on('input', function() {
-        calculateModalLineTotal();
-    });
-
-    // Handle discount type change
-    $('#modal_discount_type').change(function() {
-        if ($(this).val() === '') {
-            $('#modal_discount_rate').val(0);
+    // Validate quantity against stock
+    $('#modal_quantity').on('input', function() {
+        const selectedOption = $('#modal_item_id option:selected');
+        if (selectedOption.val()) {
+            const availableStock = selectedOption.data('stock');
+            const enteredQuantity = parseFloat($(this).val()) || 0;
+            
+            if (enteredQuantity > availableStock) {
+                $(this).addClass('is-invalid');
+                $(this).next('.invalid-feedback').remove();
+                $(this).after(`<div class="invalid-feedback">Quantity cannot exceed available stock (${availableStock})</div>`);
+            } else {
+                $(this).removeClass('is-invalid');
+                $(this).next('.invalid-feedback').remove();
+            }
         }
         calculateModalLineTotal();
     });
+
+    // Calculate modal line total on input change
+    $('#modal_quantity, #modal_unit_price, #modal_vat_rate').on('input', function() {
+        calculateModalLineTotal();
+    });
+
+    // Removed discount type change handler
 
     // Add item button in modal
     $('#add-item-btn').click(function() {
@@ -402,7 +499,7 @@ $(document).ready(function() {
     });
 
     // Recalculate on input change
-    $(document).on('input', '.item-quantity, .item-price, .item-discount, #discount_amount, #withholding_tax_rate', function() {
+    $(document).on('input', '.item-quantity, .item-price, #discount_amount, #withholding_tax_rate', function() {
         const row = $(this).data('row');
         if (row) {
             updateRowTotal(row);
@@ -466,6 +563,34 @@ $(document).ready(function() {
             $('#withholding_tax_type_input').val($('#withholding_tax_type').val());
         }
         calculateTotals();
+    });
+
+    // Early Payment Discount functionality
+    $('#early_payment_discount_enabled').change(function() {
+        if ($(this).is(':checked')) {
+            $('#early_payment_discount_fields').show();
+        } else {
+            $('#early_payment_discount_fields').hide();
+        }
+    });
+
+    // Early Payment Discount Type change
+    $('#early_payment_discount_type').change(function() {
+        const type = $(this).val();
+        if (type === 'percentage') {
+            $('#early-discount-unit').text('%');
+        } else {
+            $('#early-discount-unit').text('TSh');
+        }
+    });
+
+    // Late Payment Fees functionality
+    $('#late_payment_fees_enabled').change(function() {
+        if ($(this).is(':checked')) {
+            $('#late_payment_fees_fields').show();
+        } else {
+            $('#late_payment_fees_fields').hide();
+        }
     });
 
     // Handle discount amount changes
@@ -562,8 +687,6 @@ $(document).ready(function() {
         $('#modal_unit_price').val('');
         $('#modal_vat_rate').val(18);
         $('#modal_vat_type').val('no_vat');
-        $('#modal_discount_type').val('percentage');
-        $('#modal_discount_rate').val(0);
         $('#modal_notes').val('');
     }
 
@@ -572,31 +695,21 @@ $(document).ready(function() {
         const unitPrice = parseFloat($('#modal_unit_price').val()) || 0;
         const vatRate = parseFloat($('#modal_vat_rate').val()) || 0;
         const vatType = $('#modal_vat_type').val();
-        const discountType = $('#modal_discount_type').val();
-        const discountRate = parseFloat($('#modal_discount_rate').val()) || 0;
 
         let subtotal = quantity * unitPrice;
-        let discountAmount = 0;
-
-        if (discountType === 'percentage') {
-            discountAmount = subtotal * (discountRate / 100);
-        } else if (discountType === 'fixed') {
-            discountAmount = discountRate;
-        }
-
-        const discountedSubtotal = subtotal - discountAmount;
         let vatAmount = 0;
         let lineTotal = 0;
 
         if (vatType === 'no_vat') {
             vatAmount = 0;
-            lineTotal = discountedSubtotal;
+            lineTotal = subtotal;
         } else if (vatType === 'exclusive') {
-            vatAmount = discountedSubtotal * (vatRate / 100);
-            lineTotal = discountedSubtotal + vatAmount;
+            vatAmount = subtotal * (vatRate / 100);
+            lineTotal = subtotal + vatAmount;
         } else {
-            vatAmount = discountedSubtotal * (vatRate / (100 + vatRate));
-            lineTotal = discountedSubtotal;
+            // VAT inclusive
+            vatAmount = subtotal * (vatRate / (100 + vatRate));
+            lineTotal = subtotal;
         }
 
         // Update modal display
@@ -610,8 +723,6 @@ $(document).ready(function() {
         const unitPrice = parseFloat($('#modal_unit_price').val()) || 0;
         const vatRate = parseFloat($('#modal_vat_rate').val()) || 0;
         const vatType = $('#modal_vat_type').val();
-        const discountType = $('#modal_discount_type').val();
-        const discountRate = parseFloat($('#modal_discount_rate').val()) || 0;
         const notes = $('#modal_notes').val();
 
         if (!itemId || quantity <= 0 || unitPrice <= 0) {
@@ -619,31 +730,31 @@ $(document).ready(function() {
             return;
         }
 
-        let subtotal = quantity * unitPrice;
-        let discountAmount = 0;
-
-        if (discountType === 'percentage') {
-            discountAmount = subtotal * (discountRate / 100);
-        } else if (discountType === 'fixed') {
-            discountAmount = discountRate;
+        // Check stock availability
+        const selectedOption = $('#modal_item_id option:selected');
+        const availableStock = selectedOption.data('stock');
+        
+        if (quantity > availableStock) {
+            Swal.fire('Error', `Insufficient stock for ${selectedOption.data('name')}. Available: ${availableStock}, Requested: ${quantity}`, 'error');
+            return;
         }
 
-        const discountedSubtotal = subtotal - discountAmount;
+        let subtotal = quantity * unitPrice;
         let vatAmount = 0;
         let lineTotal = 0;
 
         if (vatType === 'no_vat') {
             vatAmount = 0;
-            lineTotal = discountedSubtotal;
+            lineTotal = subtotal;
         } else if (vatType === 'exclusive') {
-            vatAmount = discountedSubtotal * (vatRate / 100);
-            lineTotal = discountedSubtotal + vatAmount;
+            vatAmount = subtotal * (vatRate / 100);
+            lineTotal = subtotal + vatAmount;
         } else {
-            vatAmount = discountedSubtotal * (vatRate / (100 + vatRate));
-            lineTotal = discountedSubtotal;
+            // VAT inclusive
+            vatAmount = subtotal * (vatRate / (100 + vatRate));
+            lineTotal = subtotal;
         }
 
-        const discountDisplay = discountType === 'percentage' ? `${discountRate}%` : `TSh ${discountRate.toFixed(2)}`;
         const vatDisplay = vatType === 'no_vat' ? 'No VAT' : `${vatRate}%`;
 
         const row = `
@@ -653,8 +764,8 @@ $(document).ready(function() {
                     <input type="hidden" name="items[${itemCounter}][item_name]" value="${itemName}">
                     <input type="hidden" name="items[${itemCounter}][vat_type]" value="${vatType}">
                     <input type="hidden" name="items[${itemCounter}][vat_rate]" value="${vatRate}">
-                    <input type="hidden" name="items[${itemCounter}][discount_type]" value="${discountType}">
-                    <input type="hidden" name="items[${itemCounter}][discount_rate]" value="${discountRate}">
+                    <input type="hidden" name="items[${itemCounter}][discount_type]" value="percentage">
+                    <input type="hidden" name="items[${itemCounter}][discount_rate]" value="0">
                     <input type="hidden" name="items[${itemCounter}][notes]" value="${notes}">
                     <div class="fw-bold">${itemName}</div>
                     <small class="text-muted">${notes || ''}</small>
@@ -668,12 +779,6 @@ $(document).ready(function() {
                     <input type="number" class="form-control item-price" 
                            name="items[${itemCounter}][unit_price]" value="${unitPrice}" 
                            step="0.01" min="0" data-row="${itemCounter}">
-                </td>
-                <td>
-                    <input type="number" class="form-control item-discount" 
-                           name="items[${itemCounter}][discount_amount]" value="${discountAmount}" 
-                           step="0.01" min="0" data-row="${itemCounter}">
-                    <small class="text-muted">${discountDisplay}</small>
                 </td>
                 <td>
                     <small class="text-muted">${vatDisplay}</small>
@@ -699,24 +804,22 @@ $(document).ready(function() {
     function updateRowTotal(row) {
         const quantity = parseFloat($(`input[name="items[${row}][quantity]"]`).val()) || 0;
         const unitPrice = parseFloat($(`input[name="items[${row}][unit_price]"]`).val()) || 0;
-        const discountAmount = parseFloat($(`input[name="items[${row}][discount_amount]"]`).val()) || 0;
         const itemVatType = $(`input[name="items[${row}][vat_type]"]`).val();
         const itemVatRate = parseFloat($(`input[name="items[${row}][vat_rate]"]`).val()) || 0;
 
         let subtotal = quantity * unitPrice;
-        const discountedSubtotal = subtotal - discountAmount;
         let vatAmount = 0;
         let lineTotal = 0;
 
         if (itemVatType === 'no_vat') {
             vatAmount = 0;
-            lineTotal = discountedSubtotal;
+            lineTotal = subtotal;
         } else if (itemVatType === 'exclusive') {
-            vatAmount = discountedSubtotal * (itemVatRate / 100);
-            lineTotal = discountedSubtotal + vatAmount;
+            vatAmount = subtotal * (itemVatRate / 100);
+            lineTotal = subtotal + vatAmount;
         } else {
-            vatAmount = discountedSubtotal * (itemVatRate / (100 + itemVatRate));
-            lineTotal = discountedSubtotal;
+            vatAmount = subtotal * (itemVatRate / (100 + itemVatRate));
+            lineTotal = subtotal;
         }
 
         $(`.item-total`).eq(row).text(lineTotal.toFixed(2));
@@ -725,30 +828,26 @@ $(document).ready(function() {
     function calculateTotals() {
         let subtotal = 0;
         let vatAmount = 0;
-        let discountAmount = 0;
 
         $('#items-tbody tr').each(function() {
             const quantity = parseFloat($(this).find('.item-quantity').val()) || 0;
             const unitPrice = parseFloat($(this).find('.item-price').val()) || 0;
-            const itemDiscount = parseFloat($(this).find('.item-discount').val()) || 0;
             const itemVatType = $(this).find('input[name*="[vat_type]"]').val();
             const itemVatRate = parseFloat($(this).find('input[name*="[vat_rate]"]').val()) || 0;
 
             const rowSubtotal = quantity * unitPrice;
-            const discountedSubtotal = rowSubtotal - itemDiscount;
             let rowVatAmount = 0;
 
             if (itemVatType === 'no_vat') {
                 rowVatAmount = 0;
             } else if (itemVatType === 'exclusive') {
-                rowVatAmount = discountedSubtotal * (itemVatRate / 100);
+                rowVatAmount = rowSubtotal * (itemVatRate / 100);
             } else {
-                rowVatAmount = discountedSubtotal * (itemVatRate / (100 + itemVatRate));
+                rowVatAmount = rowSubtotal * (itemVatRate / (100 + itemVatRate));
             }
 
-            subtotal += discountedSubtotal;
+            subtotal += rowSubtotal;
             vatAmount += rowVatAmount;
-            discountAmount += itemDiscount;
         });
 
         // Calculate withholding tax
@@ -765,9 +864,8 @@ $(document).ready(function() {
             }
         }
 
-        // Calculate total discount (sum of all item discounts)
-        const totalDiscount = discountAmount;
-        $('#discount_amount').val(totalDiscount.toFixed(2));
+        // Calculate total discount (from invoice-level discount)
+        const totalDiscount = parseFloat($('#discount_amount').val()) || 0;
         
         // Calculate final total
         const totalAmount = subtotal + vatAmount - withholdingTaxAmount - totalDiscount;
@@ -820,7 +918,24 @@ $(document).ready(function() {
 
     // Load existing invoice items
     function loadExistingItems() {
+        console.log('Loading existing items...');
+        console.log('Total items to load:', {{ count($invoice->items) }});
+        
         @foreach($invoice->items as $index => $item)
+            console.log('Loading item {{ $index }}:', {
+                id: {{ $item->inventory_item_id }},
+                name: "{{ $item->item_name }}",
+                quantity: {{ $item->quantity }},
+                unitPrice: {{ $item->unit_price }},
+                vatType: "{{ $item->vat_type }}",
+                vatRate: {{ $item->vat_rate }},
+                discountType: "{{ $item->discount_type ?? 'percentage' }}",
+                discountRate: {{ $item->discount_rate ?? 0 }},
+                discountAmount: {{ $item->discount_amount ?? 0 }},
+                notes: "{{ $item->notes ?? '' }}",
+                lineTotal: {{ $item->line_total }}
+            });
+            
             const item{{ $index }} = {
                 id: {{ $item->inventory_item_id }},
                 name: "{{ $item->item_name }}",
@@ -837,9 +952,13 @@ $(document).ready(function() {
             
             addExistingItemToTable(item{{ $index }}, {{ $index }});
         @endforeach
+        
+        console.log('Finished loading items. Item counter:', itemCounter);
     }
 
     function addExistingItemToTable(item, index) {
+        console.log('Adding existing item to table:', item, 'at index:', index);
+        
         const discountDisplay = item.discountType === 'percentage' ? `${item.discountRate}%` : `TSh ${item.discountRate.toFixed(2)}`;
         const vatDisplay = item.vatType === 'no_vat' ? 'No VAT' : `${item.vatRate}%`;
 
@@ -893,8 +1012,6 @@ $(document).ready(function() {
     // Load existing items and initialize calculations
     loadExistingItems();
     calculateTotals();
-
-    let itemCounter = {{ count($invoice->items) }};
 });
 </script>
 @endpush

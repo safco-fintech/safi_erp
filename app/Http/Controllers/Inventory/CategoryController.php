@@ -21,11 +21,9 @@ class CategoryController extends Controller
         
         if ($request->ajax()) {
             $branchId = Auth::user()->branch_id;
-            $categories = Category::withCount(['items' => function ($query) use ($branchId) {
-                    $query->where('inventory_items.branch_id', $branchId);
-                }])
-                ->where('branch_id', $branchId)
-                ->select('inventory_categories.*');
+            $categories = Category::where('branch_id', $branchId)
+                ->select('inventory_categories.*')
+                ->selectRaw('(SELECT COUNT(*) FROM inventory_items WHERE inventory_items.category_id = inventory_categories.id AND inventory_items.branch_id = ?) as items_count', [$branchId]);
 
             return DataTables::of($categories)
                 ->addColumn('status_badge', function ($category) {
@@ -41,6 +39,11 @@ class CategoryController extends Controller
                 })
                 ->addColumn('actions', function ($category) {
                     $actions = '<div class="d-flex gap-1">';
+                    
+                    // View button (always show)
+                    $actions .= '<a href="' . route('inventory.categories.show', $category) . '" class="btn btn-sm btn-outline-info" title="View Items">
+                                <i class="bx bx-show"></i>
+                                </a>';
                     
                     // Check permissions directly
                     if (auth()->user()->hasPermissionTo('manage inventory categories')) {
@@ -65,8 +68,9 @@ class CategoryController extends Controller
                     return $category->description ?? '<span class="text-muted">N/A</span>';
                 })
                 ->editColumn('items_count', function ($category) {
-                    return '<span class="badge rounded-pill text-info bg-light-info p-2 text-uppercase px-3">
-                            <i class="bx bxs-circle me-1"></i>' . $category->items_count . '
+                    $count = $category->items_count ?? 0;
+                    return '<span class="badge rounded-pill text-success bg-light-success p-2 text-uppercase px-3">
+                            <i class="bx bxs-circle me-1"></i>' . $count . '
                             </span>';
                 })
                 ->editColumn('created_at', function ($category) {
@@ -86,6 +90,20 @@ class CategoryController extends Controller
         }
         
         return view('inventory.categories.create');
+    }
+
+    public function show(Category $category)
+    {
+        if (auth()->user()->branch_id !== $category->branch_id) {
+            abort(403, 'Unauthorized access.');
+        }
+        
+        $items = $category->items()
+            ->where('branch_id', auth()->user()->branch_id)
+            ->with(['location'])
+            ->get();
+        
+        return view('inventory.categories.show', compact('category', 'items'));
     }
 
     public function store(Request $request)

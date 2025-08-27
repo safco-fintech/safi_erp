@@ -16,7 +16,7 @@ return new class extends Migration
             $table->foreignId('branch_id')->constrained('branches')->onDelete('cascade');
             $table->foreignId('item_id')->constrained('inventory_items')->onDelete('cascade');
             $table->foreignId('user_id')->constrained('users')->onDelete('cascade');
-            $table->enum('movement_type', ['in', 'out', 'adjustment']);
+            $table->enum('movement_type', ['inventory_in', 'transfer_in', 'transfer_out', 'sold', 'purchased', 'adjustment_in', 'adjustment_out']);
             $table->integer('quantity');
             $table->decimal('unit_price', 15, 2)->nullable();
             $table->text('reason')->nullable();

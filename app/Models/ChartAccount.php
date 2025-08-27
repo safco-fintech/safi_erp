@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Vinkla\Hashids\Facades\Hashids;
 
 class ChartAccount extends Model
 {
@@ -44,6 +45,14 @@ class ChartAccount extends Model
         'created_at' => 'datetime',
         'updated_at' => 'datetime',
     ];
+
+    /**
+     * Get the encoded ID attribute.
+     */
+    public function getEncodedIdAttribute(): string
+    {
+        return Hashids::encode($this->id);
+    }
 
     /**
      * Get the account class group that owns the chart account.

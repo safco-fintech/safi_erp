@@ -12,15 +12,14 @@ use App\Http\Controllers\SuperAdminController;
 use App\Http\Controllers\SettingsController;
 use App\Http\Controllers\LanguageController;
 use App\Http\Controllers\CustomerController;
-use App\Http\Controllers\LocationController;
+
 use App\Http\Controllers\AccountClassGroupController;
 use App\Http\Controllers\Accounting\BankReconciliationController;
 use App\Http\Controllers\Accounting\BillPurchaseController;
 use App\Http\Controllers\Accounting\BudgetController;
-use App\Http\Controllers\Accounting\FeeController;
+
 use App\Http\Controllers\Accounting\JournalEntryController;
 use App\Http\Controllers\Accounting\PaymentVoucherController;
-use App\Http\Controllers\Accounting\PenaltyController;
 use App\Http\Controllers\Accounting\ReceiptVoucherController;
 use App\Http\Controllers\Accounting\Reports\BankReconciliationReportController;
 use App\Http\Controllers\Accounting\SupplierController;
@@ -32,7 +31,7 @@ use App\Http\Controllers\CashDepositController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\JournalController;
 
-use App\Http\Controllers\FiletypeController;
+
 use App\Http\Controllers\Inventory\ItemController;
 use App\Http\Controllers\Inventory\CategoryController;
 use App\Http\Controllers\Inventory\MovementController;
@@ -42,8 +41,11 @@ use App\Http\Controllers\PurchaseController;
 use App\Http\Controllers\ReportsController;
 use App\Http\Controllers\Sales\DeliveryController;
 use App\Http\Controllers\Sales\SalesInvoiceController;
+use App\Http\Controllers\Sales\CreditNoteController;
 use App\Http\Controllers\Sales\SalesOrderController;
 use App\Http\Controllers\Sales\SalesProformaController;
+use App\Http\Controllers\Sales\CashSaleController;
+use App\Http\Controllers\Sales\PosSaleController;
 
 Route::get('/', [AuthController::class, 'showLoginForm'])->name('login');
 Route::post('/login', [AuthController::class, 'login']);
@@ -137,8 +139,7 @@ Route::post('/users/{user}/roles', [UserController::class, 'assignRoles'])->name
 
 Route::prefix('settings')->name('settings.')->middleware(['auth', 'company.scope'])->group(function () {
 
-    //Filetypes settings
-    Route::resource('filetypes', FileTypeController::class);
+    
 
     Route::get('/', [SettingsController::class, 'index'])->name('index');
 
@@ -183,9 +184,6 @@ Route::prefix('settings')->name('settings.')->middleware(['auth', 'company.scope
         ]);
     })->name('ai.test');
 
-    // Penalty Settings
-    Route::get('/penalty', [SettingsController::class, 'penaltySettings'])->name('penalty');
-    Route::put('/penalty', [SettingsController::class, 'updatePenaltySettings'])->name('penalty.update');
     //////logs route///
     Route::get('/logs',[ActivityLogsController::class,'index'])->name('logs.index');
 
@@ -348,25 +346,7 @@ Route::get('/budgets/{budget}/edit', [BudgetController::class, 'edit'])->name('b
 Route::put('/budgets/{budget}', [BudgetController::class, 'update'])->name('budgets.update');
 Route::delete('/budgets/{budget}', [BudgetController::class, 'destroy'])->name('budgets.destroy');
 
-    // Fees
-    Route::get('/fees', [FeeController::class, 'index'])->name('fees.index');
-    Route::get('/fees/create', [FeeController::class, 'create'])->name('fees.create');
-    Route::post('/fees', [FeeController::class, 'store'])->name('fees.store');
-    Route::get('/fees/{encodedId}', [FeeController::class, 'show'])->name('fees.show');
-    Route::get('/fees/{encodedId}/edit', [FeeController::class, 'edit'])->name('fees.edit');
-    Route::put('/fees/{encodedId}', [FeeController::class, 'update'])->name('fees.update');
-    Route::patch('/fees/{encodedId}/status', [FeeController::class, 'changeStatus'])->name('fees.changeStatus');
-    Route::delete('/fees/{encodedId}', [FeeController::class, 'destroy'])->name('fees.destroy');
 
-    // Penalties
-    Route::get('/penalties', [PenaltyController::class, 'index'])->name('penalties.index');
-    Route::get('/penalties/create', [PenaltyController::class, 'create'])->name('penalties.create');
-    Route::post('/penalties', [PenaltyController::class, 'store'])->name('penalties.store');
-    Route::get('/penalties/{encodedId}', [PenaltyController::class, 'show'])->name('penalties.show');
-    Route::get('/penalties/{encodedId}/edit', [PenaltyController::class, 'edit'])->name('penalties.edit');
-    Route::put('/penalties/{encodedId}', [PenaltyController::class, 'update'])->name('penalties.update');
-    Route::patch('/penalties/{encodedId}/status', [PenaltyController::class, 'changeStatus'])->name('penalties.changeStatus');
-    Route::delete('/penalties/{encodedId}', [PenaltyController::class, 'destroy'])->name('penalties.destroy');
 
     // Journal Entries CRUD
     Route::get('/journals', [JournalController::class, 'index'])->name('journals.index');
@@ -444,6 +424,7 @@ Route::prefix('inventory')->name('inventory.')->middleware(['auth', 'company.sco
     Route::get('/categories', [CategoryController::class, 'index'])->name('categories.index');
     Route::get('/categories/create', [CategoryController::class, 'create'])->name('categories.create');
     Route::post('/categories', [CategoryController::class, 'store'])->name('categories.store');
+    Route::get('/categories/{category}', [CategoryController::class, 'show'])->name('categories.show');
     Route::get('/categories/{category}/edit', [CategoryController::class, 'edit'])->name('categories.edit');
     Route::put('/categories/{category}', [CategoryController::class, 'update'])->name('categories.update');
     Route::delete('/categories/{category}', [CategoryController::class, 'destroy'])->name('categories.destroy');
@@ -491,6 +472,7 @@ Route::prefix('purchases')->name('purchases.')->middleware(['auth', 'company.sco
 ////////////////////////////////////////////// CUSTOMER MANAGEMENT ///////////////////////////////////////////
 
 Route::middleware(['auth'])->group(function () {
+    // Customer routes
     Route::get('customers', [CustomerController::class, 'index'])->name('customers.index');
     Route::get('customers/penalty', [CustomerController::class, 'penaltList'])->name('customers.penalty');
     Route::get('customers/create', [CustomerController::class, 'create'])->name('customers.create');
@@ -509,16 +491,11 @@ Route::middleware(['auth'])->group(function () {
     
     // Customer DataTable routes
     Route::get('customers/{encodedId}/deposits-datatable', [CustomerController::class, 'cashDepositsDataTable'])->name('customers.deposits.datatable');
-    Route::get('customers/{encodedId}/invoices-datatable', [CustomerController::class, 'unpaidInvoicesDataTable'])->name('customers.invoices.datatable');
+Route::get('customers/{encodedId}/invoices-datatable', [CustomerController::class, 'unpaidInvoicesDataTable'])->name('customers.invoices.datatable');
+Route::get('api/customers/{id}/cash-deposits', [CustomerController::class, 'getCashDeposits'])->name('api.customers.cash-deposits');
 });
 
 ////////////////////////////////////////////// END CUSTOMER MANAGEMENT ///////////////////////////////////////////
-
-
-
-
-
-
 
 ////////////////////////////////////////////// CASH DEPOSITS MANAGEMENT ///////////////////////////////////////////
 
@@ -595,7 +572,7 @@ Route::middleware(['auth', 'company.scope'])->prefix('cash_deposits')->group(fun
 
 ////////////////////////////////////////////// END CASH DEPOSITS MANAGEMENT ///////////////////////////////////////////
 
-Route::get('/get-districts/{regionId}', [LocationController::class, 'getDistricts']);
+
 
 // Chat routes
 Route::middleware(['auth'])->group(function () {
@@ -633,7 +610,7 @@ Route::prefix('sales')->name('sales.')->middleware(['auth', 'company.scope', 'ch
                 // Sales Order Routes
 Route::resource('orders', SalesOrderController::class);
 Route::get('orders/item-details/{id}', [SalesOrderController::class, 'getItemDetails'])->name('orders.item-details');
-Route::patch('orders/{id}/status', [SalesOrderController::class, 'updateStatus'])->name('orders.update-status');
+Route::patch('orders/{id}/update-status', [SalesOrderController::class, 'updateStatus'])->name('orders.update-status');
 Route::get('orders/convert-from-proforma/{proformaId}', [SalesOrderController::class, 'convertFromProforma'])->name('orders.convert-from-proforma');
 Route::post('orders/{id}/convert-to-invoice', [SalesOrderController::class, 'convertToInvoice'])->name('orders.convert-to-invoice');
 Route::post('orders/{id}/convert-to-delivery', [SalesOrderController::class, 'convertToDelivery'])->name('orders.convert-to-delivery');
@@ -647,12 +624,59 @@ Route::post('orders/{id}/convert-to-cash', [SalesOrderController::class, 'conver
     Route::get('invoices/{encodedId}/edit', [SalesInvoiceController::class, 'edit'])->name('invoices.edit');
     Route::put('invoices/{encodedId}', [SalesInvoiceController::class, 'update'])->name('invoices.update');
     Route::delete('invoices/{encodedId}', [SalesInvoiceController::class, 'destroy'])->name('invoices.destroy');
+    Route::post('invoices/{encodedId}/send-email', [SalesInvoiceController::class, 'sendEmail'])->name('invoices.send-email');
     
     Route::get('invoices/item-details/{id}', [SalesInvoiceController::class, 'getInventoryItem'])->name('invoices.item-details');
-    Route::post('invoices/convert-from-order/{orderId}', [SalesInvoiceController::class, 'convertFromOrder'])->name('invoices.convert-from-order');
+Route::get('invoices/sales-order/{orderId}/details', [SalesInvoiceController::class, 'getSalesOrderDetails'])->name('invoices.sales-order-details');
+Route::post('invoices/convert-from-order/{orderId}', [SalesInvoiceController::class, 'convertFromOrder'])->name('invoices.convert-from-order');
     Route::get('invoices/{encodedId}/payment', [SalesInvoiceController::class, 'showPaymentForm'])->name('invoices.payment-form');
-    Route::post('invoices/{encodedId}/payment', [SalesInvoiceController::class, 'recordPayment'])->name('invoices.record-payment');
-    Route::post('invoices/{encodedId}/reverse-payment', [SalesInvoiceController::class, 'reversePayment'])->name('invoices.reverse-payment');
+Route::post('invoices/{encodedId}/payment', [SalesInvoiceController::class, 'recordPayment'])->name('invoices.record-payment');
+Route::get('invoices/{encodedId}/export-pdf', [SalesInvoiceController::class, 'exportPdf'])->name('invoices.export-pdf');
+Route::get('invoices/payment/{paymentId}/edit', [SalesInvoiceController::class, 'editPayment'])->name('invoices.payment.edit');
+Route::put('invoices/payment/{paymentId}', [SalesInvoiceController::class, 'updatePayment'])->name('invoices.payment.update');
+Route::get('invoices/receipt/{receiptId}/edit', [SalesInvoiceController::class, 'editReceipt'])->name('invoices.receipt.edit');
+Route::put('invoices/receipt/{receiptId}', [SalesInvoiceController::class, 'updateReceipt'])->name('invoices.receipt.update');
+Route::post('invoices/{encodedId}/reverse-payment', [SalesInvoiceController::class, 'reversePayment'])->name('invoices.reverse-payment');
+Route::delete('invoices/{encodedId}/payment', [SalesInvoiceController::class, 'deletePayment'])->name('invoices.delete-payment');
+Route::delete('invoices/payment/{encodedId}', [SalesInvoiceController::class, 'deleteInvoicePayment'])->name('invoices.delete-invoice-payment');
+Route::get('invoices/customer/{customerId}/cash-deposits', [SalesInvoiceController::class, 'getCustomerCashDeposits'])->name('invoices.customer-cash-deposits');
+Route::post('invoices/{encodedId}/apply-late-fees', [SalesInvoiceController::class, 'applyLatePaymentFees'])->name('invoices.apply-late-fees');
+
+// Credit Note Routes
+Route::resource('credit-notes', CreditNoteController::class);
+Route::post('credit-notes/{encodedId}/approve', [CreditNoteController::class, 'approve'])->name('credit-notes.approve');
+Route::post('credit-notes/{encodedId}/cancel', [CreditNoteController::class, 'cancel'])->name('credit-notes.cancel');
+Route::post('credit-notes/{encodedId}/apply', [CreditNoteController::class, 'apply'])->name('credit-notes.apply');
+Route::get('credit-notes/customer/{customerId}/invoices', [CreditNoteController::class, 'getCustomerInvoices'])->name('credit-notes.customer-invoices');
+Route::get('credit-notes/invoice/{invoiceId}/items', [CreditNoteController::class, 'getInvoiceItems'])->name('credit-notes.invoice-items');
+Route::get('credit-notes/item-details/{id}', [CreditNoteController::class, 'getInventoryItem'])->name('credit-notes.item-details');
+
+// Debug route for credit note testing
+Route::post('credit-notes/test-debug', [CreditNoteController::class, 'testDebug'])->name('credit-notes.test-debug');
+
+// Cash Sales Routes
+Route::get('cash-sales/customer/{customerId}/cash-deposits', [CashSaleController::class, 'getCustomerCashDeposits'])->name('cash-sales.customer-cash-deposits');
+Route::get('cash-sales/item-details/{id}', [CashSaleController::class, 'getInventoryItem'])->name('cash-sales.item-details');
+Route::get('cash-sales/{encodedId}/print', [CashSaleController::class, 'print'])->name('cash-sales.print');
+Route::resource('cash-sales', CashSaleController::class);
+
+// POS Sales Routes
+Route::get('pos', [PosSaleController::class, 'index'])->name('pos.index');
+Route::post('pos', [PosSaleController::class, 'store'])->name('pos.store');
+Route::get('pos/list', [PosSaleController::class, 'list'])->name('pos.list');
+Route::get('pos/statistics', [PosSaleController::class, 'statistics'])->name('pos.statistics');
+Route::get('pos/{encodedId}', [PosSaleController::class, 'show'])->name('pos.show');
+Route::get('pos/{encodedId}/edit', [PosSaleController::class, 'edit'])->name('pos.edit');
+Route::put('pos/{encodedId}', [PosSaleController::class, 'update'])->name('pos.update');
+Route::get('pos/{encodedId}/receipt', [PosSaleController::class, 'printReceipt'])->name('pos.receipt');
+Route::delete('pos/{encodedId}/void', [PosSaleController::class, 'void'])->name('pos.void');
+Route::post('pos/item-details', [PosSaleController::class, 'getItemDetails'])->name('pos.item-details');
+
+// Legacy POS routes (for backward compatibility)
+Route::resource('pos-sales', PosSaleController::class);
+Route::get('pos-sales/item-details/{id}', [PosSaleController::class, 'getInventoryItem'])->name('pos-sales.item-details');
+Route::get('pos-sales/{encodedId}/print', [PosSaleController::class, 'print'])->name('pos-sales.print');
+Route::post('pos-sales/{encodedId}/mark-printed', [PosSaleController::class, 'markReceiptPrinted'])->name('pos-sales.mark-printed');
 
 // Delivery Routes
 Route::resource('deliveries', DeliveryController::class);

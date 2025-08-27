@@ -20,6 +20,7 @@ class Payment extends Model
         'description',
         'attachment',
         'bank_account_id',
+        'cash_deposit_id',
         'payee_type',
         'payee_id',
         'payee_name',
@@ -52,6 +53,11 @@ class Payment extends Model
     public function bankAccount()
     {
         return $this->belongsTo(BankAccount::class);
+    }
+
+    public function cashDeposit()
+    {
+        return $this->belongsTo(CashDeposit::class);
     }
 
     public function customer()
@@ -92,9 +98,22 @@ class Payment extends Model
         } elseif ($this->payee_type === 'supplier' && $this->supplier) {
             return $this->supplier->name;
         } elseif ($this->payee_type === 'other') {
-            return $this->payee_name ?? 'N/A';
+            return $this->payee_name;
         }
-        return 'N/A';
+        return 'Unknown';
+    }
+
+    /**
+     * Get the payment method display name
+     */
+    public function getPaymentMethodAttribute()
+    {
+        if ($this->bank_account_id && $this->bankAccount) {
+            return $this->bankAccount->name;
+        } elseif ($this->cash_deposit_id && $this->cashDeposit) {
+            return 'Cash Deposit';
+        }
+        return 'Cash';
     }
 
 

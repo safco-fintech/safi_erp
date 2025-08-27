@@ -40,3 +40,20 @@ class PermissionGroupsSeeder extends Seeder
                 'is_active' => true
             ],
             [
+                'name' => 'inventory',
+                'display_name' => 'Inventory',
+                'description' => 'Inventory management permissions',
+                'color' => '#17a2b8',
+                'icon' => 'bx bx-package',
+                'sort_order' => 4,
+                'is_active' => true
+            ]
+        ];
+
+        foreach ($groups as $groupData) {
+            PermissionGroup::firstOrCreate([
+                'name' => $groupData['name']
+            ], $groupData);
+        }
+    }
+}

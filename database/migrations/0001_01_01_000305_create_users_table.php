@@ -16,6 +16,7 @@ return new class extends Migration
             $table->string('name');
             $table->string('phone')->unique();
             $table->string('email')->nullable()->unique(); 
+            $table->string('locale', 5)->default('en');
             $table->timestamp('email_verified_at')->nullable();
             $table->string('sms_verification_code')->nullable();
             $table->timestamp('sms_verified_at')->nullable();

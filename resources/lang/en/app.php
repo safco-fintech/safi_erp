@@ -240,14 +240,6 @@ return [
     'edit_system_config' => 'Edit System Config',
     'manage_system_config' => 'Manage System Config',
 
-    // Microfinance
-    'loan_interest_rate_default' => 'Default Loan Interest Rate (%)',
-    'loan_processing_fee' => 'Loan Processing Fee (%)',
-    'savings_interest_rate' => 'Savings Interest Rate (%)',
-    'minimum_savings_balance' => 'Minimum Savings Balance',
-    'late_payment_penalty' => 'Late Payment Penalty (%)',
-    'grace_period_days' => 'Grace Period (days)',
-
     // AI Assistant
     'ai_chat' => 'AI Chat',
     'send_message' => 'Send Message',

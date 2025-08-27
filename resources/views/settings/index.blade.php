@@ -186,60 +186,8 @@
                                 </div>
                             </div>
 
-                            <!-- Fees Settings -->
-                            @can('manage fee setting')
-                            <div class="col-md-6 col-lg-4 mb-4">
-                                <div class="card border-teal">
-                                    <div class="card-body text-center">
-                                        <div class="mb-3">
-                                            <i class="bx bx-dollar-circle fs-1 text-teal"></i>
-                                        </div>
-                                        <h5 class="card-title">Fees Management</h5>
-                                        <p class="card-text">Manage service fees, charges, and payment structures.</p>
-                                        <a href="{{ route('accounting.fees.index') }}" class="btn btn-teal">
-                                            <i class="bx bx-list-ul me-1"></i> Manage Fees
-                                        </a>
-                                    </div>
-                                </div>
-                            </div>
-                            @endcan
 
-                            <!-- Penalties Settings -->
-                            @can('manage penalty setting')
-                            <div class="col-md-6 col-lg-4 mb-4">
-                                <div class="card border-danger">
-                                    <div class="card-body text-center">
-                                        <div class="mb-3">
-                                            <i class="bx bx-error-circle fs-1 text-danger"></i>
-                                        </div>
-                                        <h5 class="card-title">Penalties Management</h5>
-                                        <p class="card-text">Configure late payment penalties and fee structures.</p>
-                                        <a href="{{ route('accounting.penalties.index') }}" class="btn btn-danger">
-                                            <i class="bx bx-list-ul me-1"></i> Manage Penalties
-                                        </a>
-                                    </div>
-                                </div>
-                            </div>
-                            @endcan
 
-                            <!-- Filetypes Settings -->
-                            @can('manage filetype setting')
-                            <div class="col-md-6 col-lg-4 mb-4">
-                                <div class="card border-danger">
-                                    <div class="card-body text-center">
-                                        <div class="mb-3">
-                                            <i class="bx bx-file fs-1 text-primary"></i>
-                                        </div>
-                                        <h5 class="card-title">File Types Management</h5>
-                                        <p class="card-text">Configure the filetypes to be used in uploading documents.
-                                        </p>
-                                        <a href="{{ route('settings.filetypes.index') }}" class="btn btn-primary">
-                                            <i class="bx bx-list-ul me-1"></i> Manage File Types
-                                        </a>
-                                    </div>
-                                </div>
-                            </div>
-                            @endcan
                             <!-- activity logs Settings -->
                             @can('view logs activity')
                             <div class="col-md-6 col-lg-4 mb-4">

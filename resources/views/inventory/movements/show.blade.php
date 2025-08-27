@@ -52,7 +52,7 @@
                                 </div>
                                 <div class="row mb-3">
                                     <div class="col-sm-4"><strong>Date:</strong></div>
-                                    <div class="col-sm-8">{{ $movement->movement_date->format('M d, Y') }}</div>
+                                    <div class="col-sm-8">{{ $movement->movement_date ? $movement->movement_date->format('M d, Y') : 'N/A' }}</div>
                                 </div>
                                 <div class="row mb-3">
                                     <div class="col-sm-4"><strong>Type:</strong></div>

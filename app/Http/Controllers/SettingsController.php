@@ -708,6 +708,27 @@ class SettingsController extends Controller
             ->orderBy('account_name')
             ->get();
 
+        $earlyPaymentDiscountAccounts = ChartAccount::with('accountClassGroup.accountClass')
+            ->whereHas('accountClassGroup.accountClass', function($q) {
+                $q->whereIn('name', ['Expenses', 'Expense']);
+            })
+            ->orderBy('account_name')
+            ->get();
+
+        $latePaymentFeesAccounts = ChartAccount::with('accountClassGroup.accountClass')
+            ->whereHas('accountClassGroup.accountClass', function($q) {
+                $q->whereIn('name', ['Revenue', 'Income']);
+            })
+            ->orderBy('account_name')
+            ->get();
+
+        $receivableAccounts = ChartAccount::with('accountClassGroup.accountClass')
+            ->whereHas('accountClassGroup.accountClass', function($q) {
+                $q->whereIn('name', ['Assets']);
+            })
+            ->orderBy('account_name')
+            ->get();
+
         // Get current settings from system_settings table
         $currentSettings = [
             'low_stock_threshold' => \App\Models\SystemSetting::where('key', 'inventory_low_stock_threshold')->value('value') ?? 10,
@@ -730,6 +751,9 @@ class SettingsController extends Controller
             'default_discount_account' => \App\Models\SystemSetting::where('key', 'inventory_default_discount_account')->value('value'),
             'default_discount_income_account' => \App\Models\SystemSetting::where('key', 'inventory_default_discount_income_account')->value('value'),
             'default_is_withholding_receivable' => \App\Models\SystemSetting::where('key', 'inventory_default_is_withholding_receivable')->value('value') ?? false,
+            'default_early_payment_discount_account' => \App\Models\SystemSetting::where('key', 'inventory_default_early_payment_discount_account')->value('value'),
+            'default_late_payment_fees_account' => \App\Models\SystemSetting::where('key', 'inventory_default_late_payment_fees_account')->value('value'),
+            'default_receivable_account' => \App\Models\SystemSetting::where('key', 'inventory_default_receivable_account')->value('value'),
         ];
 
         return view('settings.inventory.index', compact(
@@ -743,6 +767,9 @@ class SettingsController extends Controller
             'purchasePayableAccounts',
             'discountAccounts',
             'discountIncomeAccounts',
+            'earlyPaymentDiscountAccounts',
+            'latePaymentFeesAccounts',
+            'receivableAccounts',
             'currentSettings'
         ));
     }
@@ -752,11 +779,14 @@ class SettingsController extends Controller
      */
     public function updateInventorySettings(Request $request)
     {
-        $request->validate([
+        // Check if cost method has already been set
+        $existingCostMethod = \App\Models\SystemSetting::where('key', 'inventory_cost_method')->value('value');
+        
+        // Build validation rules dynamically
+        $validationRules = [
             'low_stock_threshold' => 'required|numeric|min:0',
             'auto_reorder_point' => 'required|numeric|min:0',
             'default_unit' => 'required|string|max:50',
-            'cost_method' => 'required|in:fifo,weighted_average',
             'barcode_prefix' => 'nullable|string|max:10',
             'enable_batch_tracking' => 'boolean',
             'enable_expiry_tracking' => 'boolean',
@@ -773,7 +803,20 @@ class SettingsController extends Controller
             'default_discount_account' => 'nullable|exists:chart_accounts,id',
             'default_discount_income_account' => 'nullable|exists:chart_accounts,id',
             'default_is_withholding_receivable' => 'nullable|boolean',
-        ]);
+            'default_early_payment_discount_account' => 'nullable|exists:chart_accounts,id',
+            'default_late_payment_fees_account' => 'nullable|exists:chart_accounts,id',
+            'default_receivable_account' => 'nullable|exists:chart_accounts,id',
+        ];
+
+        // If cost method has not been set before, make it required
+        if (!$existingCostMethod) {
+            $validationRules['cost_method'] = 'required|in:fifo,weighted_average';
+        } else {
+            // If cost method has been set before, make it optional but validate if provided
+            $validationRules['cost_method'] = 'nullable|in:fifo,weighted_average';
+        }
+
+        $request->validate($validationRules);
 
         try {
             // Define inventory settings
@@ -799,125 +842,152 @@ class SettingsController extends Controller
                     'label' => 'Default Unit',
                     'description' => 'Default unit of measure for inventory items'
                 ],
-                'inventory_cost_method' => [
+            ];
+
+            // Only add cost method setting if it's provided or hasn't been set before
+            if ($request->has('cost_method') && $request->cost_method) {
+                $settings['inventory_cost_method'] = [
                     'value' => $request->cost_method,
                     'type' => 'string',
                     'group' => 'inventory',
                     'label' => 'Cost Method',
                     'description' => 'Inventory valuation method (FIFO or Weighted Average)'
-                ],
-                'inventory_barcode_prefix' => [
-                    'value' => $request->barcode_prefix,
-                    'type' => 'string',
-                    'group' => 'inventory',
-                    'label' => 'Barcode Prefix',
-                    'description' => 'Prefix for auto-generated barcodes'
-                ],
-                'inventory_enable_batch_tracking' => [
-                    'value' => $request->has('enable_batch_tracking'),
-                    'type' => 'boolean',
-                    'group' => 'inventory',
-                    'label' => 'Enable Batch Tracking',
-                    'description' => 'Enable batch/lot tracking for inventory'
-                ],
-                'inventory_enable_expiry_tracking' => [
-                    'value' => $request->has('enable_expiry_tracking'),
-                    'type' => 'boolean',
-                    'group' => 'inventory',
-                    'label' => 'Enable Expiry Tracking',
-                    'description' => 'Enable expiry date tracking for inventory'
-                ],
-                'inventory_enable_serial_tracking' => [
-                    'value' => $request->has('enable_serial_tracking'),
-                    'type' => 'boolean',
-                    'group' => 'inventory',
-                    'label' => 'Enable Serial Tracking',
-                    'description' => 'Enable serial number tracking for inventory'
-                ],
-                'inventory_default_location' => [
-                    'value' => $request->default_location,
-                    'type' => 'string',
-                    'group' => 'inventory',
-                    'label' => 'Default Location',
-                    'description' => 'Default storage location for inventory items'
-                ],
-                'inventory_default_inventory_account' => [
-                    'value' => $request->default_inventory_account,
-                    'type' => 'integer',
-                    'group' => 'inventory',
-                    'label' => 'Default Inventory Account',
-                    'description' => 'Default chart account for inventory'
-                ],
-                'inventory_default_sales_account' => [
-                    'value' => $request->default_sales_account,
-                    'type' => 'integer',
-                    'group' => 'inventory',
-                    'label' => 'Default Sales Account',
-                    'description' => 'Default chart account for sales'
-                ],
-                'inventory_default_cost_account' => [
-                    'value' => $request->default_cost_account,
-                    'type' => 'integer',
-                    'group' => 'inventory',
-                    'label' => 'Default Cost Account',
-                    'description' => 'Default chart account for cost of goods sold'
-                ],
-                'inventory_default_opening_balance_account' => [
-                    'value' => $request->default_opening_balance_account,
-                    'type' => 'integer',
-                    'group' => 'inventory',
-                    'label' => 'Default Opening Balance Account',
-                    'description' => 'Default chart account for opening balances'
-                ],
-                'inventory_default_vat_account' => [
-                    'value' => $request->default_vat_account,
-                    'type' => 'integer',
-                    'group' => 'inventory',
-                    'label' => 'Default VAT Account',
-                    'description' => 'Default chart account for VAT liability tracking'
-                ],
-                'inventory_default_withholding_tax_account' => [
-                    'value' => $request->default_withholding_tax_account,
-                    'type' => 'integer',
-                    'group' => 'inventory',
-                    'label' => 'Default Withholding Tax Account',
-                    'description' => 'Default chart account for withholding tax liability tracking'
-                ],
-                'inventory_default_withholding_tax_expense_account' => [
-                    'value' => $request->default_withholding_tax_expense_account,
-                    'type' => 'integer',
-                    'group' => 'inventory',
-                    'label' => 'Default Withholding Tax Expense Account',
-                    'description' => 'Default chart account for withholding tax expense tracking'
-                ],
-                'inventory_default_purchase_payable_account' => [
-                    'value' => $request->default_purchase_payable_account,
-                    'type' => 'integer',
-                    'group' => 'inventory',
-                    'label' => 'Default Purchase Payable Account',
-                    'description' => 'Default chart account for purchase payable tracking'
-                ],
-                'inventory_default_discount_account' => [
-                    'value' => $request->default_discount_account,
-                    'type' => 'integer',
-                    'group' => 'inventory',
-                    'label' => 'Default Discount Account',
-                    'description' => 'Default chart account for discount expense tracking'
-                ],
-                'inventory_default_discount_income_account' => [
-                    'value' => $request->default_discount_income_account,
-                    'type' => 'integer',
-                    'group' => 'inventory',
-                    'label' => 'Default Discount Income Account',
-                    'description' => 'Default chart account for discount income tracking'
-                ],
-                'inventory_default_is_withholding_receivable' => [
-                    'value' => $request->boolean('default_is_withholding_receivable', false),
-                    'type' => 'boolean',
-                    'group' => 'inventory',
-                    'label' => 'Default Withholding Tax Type',
-                    'description' => 'Default withholding tax type (receivable/payable)'
-                ],
+                ];
+            }
+
+            // Add remaining settings
+            $settings['inventory_barcode_prefix'] = [
+                'value' => $request->barcode_prefix,
+                'type' => 'string',
+                'group' => 'inventory',
+                'label' => 'Barcode Prefix',
+                'description' => 'Prefix for auto-generated barcodes'
+            ];
+            $settings['inventory_enable_batch_tracking'] = [
+                'value' => $request->has('enable_batch_tracking'),
+                'type' => 'boolean',
+                'group' => 'inventory',
+                'label' => 'Enable Batch Tracking',
+                'description' => 'Enable batch/lot tracking for inventory'
+            ];
+            $settings['inventory_enable_expiry_tracking'] = [
+                'value' => $request->has('enable_expiry_tracking'),
+                'type' => 'boolean',
+                'group' => 'inventory',
+                'label' => 'Enable Expiry Tracking',
+                'description' => 'Enable expiry date tracking for inventory'
+            ];
+            $settings['inventory_enable_serial_tracking'] = [
+                'value' => $request->has('enable_serial_tracking'),
+                'type' => 'boolean',
+                'group' => 'inventory',
+                'label' => 'Enable Serial Tracking',
+                'description' => 'Enable serial number tracking for inventory'
+            ];
+            $settings['inventory_default_location'] = [
+                'value' => $request->default_location,
+                'type' => 'string',
+                'group' => 'inventory',
+                'label' => 'Default Location',
+                'description' => 'Default storage location for inventory items'
+            ];
+            $settings['inventory_default_inventory_account'] = [
+                'value' => $request->default_inventory_account,
+                'type' => 'integer',
+                'group' => 'inventory',
+                'label' => 'Default Inventory Account',
+                'description' => 'Default chart account for inventory'
+            ];
+            $settings['inventory_default_sales_account'] = [
+                'value' => $request->default_sales_account,
+                'type' => 'integer',
+                'group' => 'inventory',
+                'label' => 'Default Sales Account',
+                'description' => 'Default chart account for sales'
+            ];
+            $settings['inventory_default_cost_account'] = [
+                'value' => $request->default_cost_account,
+                'type' => 'integer',
+                'group' => 'inventory',
+                'label' => 'Default Cost Account',
+                'description' => 'Default chart account for cost of goods sold'
+            ];
+            $settings['inventory_default_opening_balance_account'] = [
+                'value' => $request->default_opening_balance_account,
+                'type' => 'integer',
+                'group' => 'inventory',
+                'label' => 'Default Opening Balance Account',
+                'description' => 'Default chart account for opening balances'
+            ];
+            $settings['inventory_default_vat_account'] = [
+                'value' => $request->default_vat_account,
+                'type' => 'integer',
+                'group' => 'inventory',
+                'label' => 'Default VAT Account',
+                'description' => 'Default chart account for VAT liability tracking'
+            ];
+            $settings['inventory_default_withholding_tax_account'] = [
+                'value' => $request->default_withholding_tax_account,
+                'type' => 'integer',
+                'group' => 'inventory',
+                'label' => 'Default Withholding Tax Account',
+                'description' => 'Default chart account for withholding tax liability tracking'
+            ];
+            $settings['inventory_default_withholding_tax_expense_account'] = [
+                'value' => $request->default_withholding_tax_expense_account,
+                'type' => 'integer',
+                'group' => 'inventory',
+                'label' => 'Default Withholding Tax Expense Account',
+                'description' => 'Default chart account for withholding tax expense tracking'
+            ];
+            $settings['inventory_default_purchase_payable_account'] = [
+                'value' => $request->default_purchase_payable_account,
+                'type' => 'integer',
+                'group' => 'inventory',
+                'label' => 'Default Purchase Payable Account',
+                'description' => 'Default chart account for purchase payable tracking'
+            ];
+            $settings['inventory_default_discount_account'] = [
+                'value' => $request->default_discount_account,
+                'type' => 'integer',
+                'group' => 'inventory',
+                'label' => 'Default Discount Account',
+                'description' => 'Default chart account for discount expense tracking'
+            ];
+            $settings['inventory_default_discount_income_account'] = [
+                'value' => $request->default_discount_income_account,
+                'type' => 'integer',
+                'group' => 'inventory',
+                'label' => 'Default Discount Income Account',
+                'description' => 'Default chart account for discount income tracking'
+            ];
+            $settings['inventory_default_is_withholding_receivable'] = [
+                'value' => $request->boolean('default_is_withholding_receivable', false),
+                'type' => 'boolean',
+                'group' => 'inventory',
+                'label' => 'Default Withholding Tax Type',
+                'description' => 'Default withholding tax type (receivable/payable)'
+            ];
+            $settings['inventory_default_early_payment_discount_account'] = [
+                'value' => $request->default_early_payment_discount_account,
+                'type' => 'integer',
+                'group' => 'inventory',
+                'label' => 'Default Early Payment Discount Account',
+                'description' => 'Default chart account for early payment discount expenses'
+            ];
+            $settings['inventory_default_late_payment_fees_account'] = [
+                'value' => $request->default_late_payment_fees_account,
+                'type' => 'integer',
+                'group' => 'inventory',
+                'label' => 'Default Late Payment Fees Account',
+                'description' => 'Default chart account for late payment fees income'
+            ];
+            $settings['inventory_default_receivable_account'] = [
+                'value' => $request->default_receivable_account,
+                'type' => 'integer',
+                'group' => 'inventory',
+                'label' => 'Default Accounts Receivable Account',
+                'description' => 'Default chart account for accounts receivable'
             ];
 
             // Save or update each setting

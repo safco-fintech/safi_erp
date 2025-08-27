@@ -318,7 +318,9 @@ class RolePermissionController extends Controller
             'dashboard' => [],
             'settings' => [],
             'customers' => [],
-            'loan_management' => [],
+            'inventory' => [],
+            'purchases' => [],
+            'sales' => [],
             'cash_deposits' => [],
             'accounting' => [],
             'reports' => [],
@@ -349,7 +351,9 @@ class RolePermissionController extends Controller
             'dashboard' => [],
             'settings' => [],
             'customers' => [],
-            'loan_management' => [],
+            'inventory' => [],
+            'purchases' => [],
+            'sales' => [],
             'cash_deposits' => [],
             'accounting' => [],
             'reports' => [],
@@ -366,52 +370,26 @@ class RolePermissionController extends Controller
             // Fallback to name-based grouping for existing permissions without group
             $name = strtolower($permission->name);
 
-            if (str_contains($name, 'dashboard') || str_contains($name, 'statistic') || str_contains($name, 'kpi') || str_contains($name, 'analytics')) {
+            if (str_contains($name, 'dashboard') || str_contains($name, 'home')) {
                 $groups['dashboard'][] = $permission;
-            } elseif (
-                str_contains($name, 'setting') || str_contains($name, 'backup') ||
-                str_contains($name, 'configuration') || str_contains($name, 'role') ||
-                str_contains($name, 'permission') || str_contains($name, 'user') ||
-                str_contains($name, 'staff') || str_contains($name, 'company') ||
-                str_contains($name, 'branch')
-            ) {
+            } elseif (str_contains($name, 'setting') || str_contains($name, 'config')) {
                 $groups['settings'][] = $permission;
             } elseif (str_contains($name, 'customer')) {
                 $groups['customers'][] = $permission;
-            } elseif (
-                str_contains($name, 'loan') || str_contains($name, 'group') ||
-                str_contains($name, 'guarantor') || str_contains($name, 'disburse')
-            ) {
-                $groups['loan_management'][] = $permission;
-            } elseif (str_contains($name, 'cash deposit')) {
+            } elseif (str_contains($name, 'inventory') || str_contains($name, 'item') || str_contains($name, 'category') || str_contains($name, 'movement')) {
+                $groups['inventory'][] = $permission;
+            } elseif (str_contains($name, 'purchase') || str_contains($name, 'supplier') || str_contains($name, 'bill')) {
+                $groups['purchases'][] = $permission;
+            } elseif (str_contains($name, 'sale') || str_contains($name, 'invoice') || str_contains($name, 'proforma') || str_contains($name, 'delivery') || str_contains($name, 'credit_note')) {
+                $groups['sales'][] = $permission;
+            } elseif (str_contains($name, 'cash_deposit') || str_contains($name, 'deposit')) {
                 $groups['cash_deposits'][] = $permission;
-            } elseif (
-                str_contains($name, 'accounting') || str_contains($name, 'journal') ||
-                str_contains($name, 'bank') || str_contains($name, 'ledger') ||
-                str_contains($name, 'financial') || str_contains($name, 'chart account') ||
-                str_contains($name, 'supplier') || str_contains($name, 'voucher') ||
-                str_contains($name, 'reconciliation') || str_contains($name, 'bill purchase') ||
-                str_contains($name, 'budget') || str_contains($name, 'fee') ||
-                str_contains($name, 'penalty') || str_contains($name, 'transaction')
-            ) {
+            } elseif (str_contains($name, 'account') || str_contains($name, 'journal') || str_contains($name, 'payment') || str_contains($name, 'receipt') || str_contains($name, 'bank') || str_contains($name, 'fee') || str_contains($name, 'penalty') || str_contains($name, 'budget')) {
                 $groups['accounting'][] = $permission;
-            } elseif (
-                str_contains($name, 'report') || str_contains($name, 'audit') ||
-                str_contains($name, 'compliance') || str_contains($name, 'portfolio') ||
-                str_contains($name, 'delinquency') || str_contains($name, 'statement')
-            ) {
+            } elseif (str_contains($name, 'report')) {
                 $groups['reports'][] = $permission;
             } elseif (str_contains($name, 'chat') || str_contains($name, 'message')) {
                 $groups['chat'][] = $permission;
-            } elseif (str_contains($name, 'ai') || str_contains($name, 'assistant')) {
-                $groups['settings'][] = $permission; // AI assistant is part of settings
-            } elseif (str_contains($name, 'collection') || str_contains($name, 'payment') || str_contains($name, 'receipt')) {
-                $groups['accounting'][] = $permission; // Collections are part of accounting
-            } elseif (str_contains($name, 'menu')) {
-                $groups['settings'][] = $permission; // Menu management is part of settings
-            } else {
-                // Default to settings for any unmatched permissions
-                $groups['settings'][] = $permission;
             }
         }
 

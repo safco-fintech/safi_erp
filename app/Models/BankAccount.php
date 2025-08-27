@@ -39,6 +39,16 @@ class BankAccount extends Model
         return $this->hasMany(Repayment::class,'bank_account_id');
     }
 
+    public function bankReconciliations()
+    {
+        return $this->hasMany(BankReconciliation::class);
+    }
+
+    public function payments()
+    {
+        return $this->hasMany(Payment::class);
+    }
+
     /**
      * Calculate the current balance of the bank account.
      */
@@ -67,9 +77,5 @@ class BankAccount extends Model
     public function getFormattedBalanceAttribute()
     {
         return number_format($this->balance, 2);
-    }
-
-    public function loans()
-    {
     }
 }

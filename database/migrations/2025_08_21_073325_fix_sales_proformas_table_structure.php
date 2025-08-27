@@ -12,14 +12,7 @@ return new class extends Migration
     public function up(): void
     {
         Schema::table('sales_proformas', function (Blueprint $table) {
-            // Rename user_id to created_by
-            $table->renameColumn('user_id', 'created_by');
-            
-            // Add missing fields
-            $table->string('vat_type')->default('no_vat')->after('vat_rate');
-            $table->decimal('tax_amount', 15, 2)->default(0)->after('vat_amount');
-            $table->string('discount_type')->default('percentage')->after('discount_amount');
-            $table->decimal('discount_rate', 5, 2)->default(0)->after('discount_type');
+            // Add missing company_id field
             $table->unsignedBigInteger('company_id')->after('branch_id');
             
             // Add foreign key for company_id
@@ -36,17 +29,8 @@ return new class extends Migration
             // Drop foreign key
             $table->dropForeign(['company_id']);
             
-            // Drop added columns
-            $table->dropColumn([
-                'company_id',
-                'discount_rate',
-                'discount_type',
-                'tax_amount',
-                'vat_type'
-            ]);
-            
-            // Rename created_by back to user_id
-            $table->renameColumn('created_by', 'user_id');
+            // Drop added column
+            $table->dropColumn('company_id');
         });
     }
 };

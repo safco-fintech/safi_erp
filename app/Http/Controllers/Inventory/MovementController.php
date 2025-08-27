@@ -90,7 +90,8 @@ class MovementController extends Controller
                                     </a>';
                     }
                     
-                    if (auth()->user()->hasPermissionTo('manage inventory movements')) {
+                    // Only show edit/delete buttons for movements that are not 'sold' or 'purchased'
+                    if (auth()->user()->hasPermissionTo('manage inventory movements') && !in_array($movement->movement_type, ['sold', 'purchased'])) {
                         // Edit button
                         $actions .= '<a href="' . route('inventory.movements.edit', $movement->hash_id) . '" class="btn btn-sm btn-outline-primary" title="Edit">
                                     <i class="bx bx-edit"></i>
@@ -109,7 +110,7 @@ class MovementController extends Controller
                     return $actions;
                 })
                 ->editColumn('movement_date', function ($movement) {
-                    return $movement->movement_date->format('M d, Y');
+                    return $movement->movement_date ? $movement->movement_date->format('M d, Y') : 'N/A';
                 })
                 ->editColumn('reference', function ($movement) {
                     return $movement->reference 

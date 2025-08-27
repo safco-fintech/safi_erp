@@ -3,7 +3,8 @@
 namespace App\Http\Controllers\Inventory;
 
 use App\Http\Controllers\Controller;
-use App\Helpers\HashIdHelper;
+use Vinkla\Hashids\Facades\Hashids;
+
 use App\Models\Inventory\Item;
 use App\Models\Inventory\Category;
 use App\Models\Inventory\Movement;
@@ -136,7 +137,7 @@ class ItemController extends Controller
             'item_type' => 'required|in:product,service',
             'unit_of_measure' => 'nullable|string|max:50',
             'cost_price' => 'nullable|numeric|min:0',
-            'selling_price' => 'required|numeric|min:0',
+            'unit_price' => 'required|numeric|min:0',
             'minimum_stock' => 'nullable|integer|min:0',
             'maximum_stock' => 'nullable|integer|min:0',
             'reorder_level' => 'nullable|integer|min:0',
@@ -195,7 +196,7 @@ class ItemController extends Controller
                 'item_type' => $request->item_type,
                 'unit_of_measure' => $request->unit_of_measure,
                 'cost_price' => $request->cost_price,
-                'selling_price' => $request->selling_price,
+                'unit_price' => $request->unit_price,
                 'minimum_stock' => $request->minimum_stock,
                 'maximum_stock' => $request->maximum_stock,
                 'reorder_level' => $request->reorder_level,
@@ -242,7 +243,8 @@ class ItemController extends Controller
 
     public function show($encodedId)
     {
-        $itemId = HashIdHelper::decode($encodedId);
+        $decoded = Hashids::decode($encodedId);
+        $itemId = !empty($decoded) ? $decoded[0] : null;
         
         if (!$itemId) {
             return redirect()->route('inventory.items.index')
@@ -274,7 +276,8 @@ class ItemController extends Controller
 
     public function edit($encodedId)
     {
-        $itemId = HashIdHelper::decode($encodedId);
+        $decoded = Hashids::decode($encodedId);
+        $itemId = !empty($decoded) ? $decoded[0] : null;
         
         if (!$itemId) {
             return redirect()->route('inventory.items.index')
@@ -349,7 +352,7 @@ class ItemController extends Controller
 
     public function update(Request $request, $encodedId)
     {
-        $itemId = HashIdHelper::decode($encodedId);
+        $itemId = Hashids::decode($encodedId)[0] ?? null;
         
         if (!$itemId) {
             return redirect()->route('inventory.items.index')
@@ -368,7 +371,7 @@ class ItemController extends Controller
             'item_type' => 'required|in:product,service',
             'unit_of_measure' => 'nullable|string|max:50',
             'cost_price' => 'nullable|numeric|min:0',
-            'selling_price' => 'required|numeric|min:0',
+            'unit_price' => 'required|numeric|min:0',
             'minimum_stock' => 'nullable|integer|min:0',
             'maximum_stock' => 'nullable|integer|min:0',
             'reorder_level' => 'nullable|integer|min:0',
@@ -424,7 +427,7 @@ class ItemController extends Controller
                 'item_type' => $request->item_type,
                 'unit_of_measure' => $request->unit_of_measure,
                 'cost_price' => $request->cost_price,
-                'selling_price' => $request->selling_price,
+                'unit_price' => $request->unit_price,
                 'minimum_stock' => $request->minimum_stock,
                 'maximum_stock' => $request->maximum_stock,
                 'reorder_level' => $request->reorder_level,
@@ -469,7 +472,7 @@ class ItemController extends Controller
 
     public function destroy($encodedId)
     {
-        $itemId = HashIdHelper::decode($encodedId);
+        $itemId = Hashids::decode($encodedId)[0] ?? null;
         
         if (!$itemId) {
             return redirect()->route('inventory.items.index')
@@ -516,7 +519,7 @@ class ItemController extends Controller
             $header = array_shift($csvData);
 
             // Validate CSV header
-            $requiredColumns = ['name', 'code', 'selling_price'];
+            $requiredColumns = ['name', 'code', 'unit_price'];
             $missingColumns = array_diff($requiredColumns, $header);
             
             if (!empty($missingColumns)) {
@@ -553,7 +556,7 @@ class ItemController extends Controller
                         'item_type' => $request->item_type,
                         'unit_of_measure' => isset($data['unit_of_measure']) ? trim($data['unit_of_measure']) : null,
                         'cost_price' => isset($data['cost_price']) && is_numeric($data['cost_price']) ? $data['cost_price'] : null,
-                        'selling_price' => is_numeric($data['selling_price']) ? $data['selling_price'] : 0,
+                        'unit_price' => is_numeric($data['unit_price']) ? $data['unit_price'] : 0,
                         'minimum_stock' => isset($data['minimum_stock']) && is_numeric($data['minimum_stock']) ? $data['minimum_stock'] : null,
                         'maximum_stock' => isset($data['maximum_stock']) && is_numeric($data['maximum_stock']) ? $data['maximum_stock'] : null,
                         'reorder_level' => isset($data['reorder_level']) && is_numeric($data['reorder_level']) ? $data['reorder_level'] : null,
@@ -603,7 +606,7 @@ class ItemController extends Controller
             'description',
             'unit_of_measure',
             'cost_price',
-            'selling_price',
+            'unit_price',
             'minimum_stock',
             'maximum_stock',
             'reorder_level'

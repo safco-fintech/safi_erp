@@ -116,6 +116,20 @@ class InventoryCostService
             $remainingQuantity -= $quantityToTake;
         }
 
+        // If no cost layers were found or total cost is 0, use item's cost_price as fallback
+        if ($totalCost == 0) {
+            $item = Item::find($itemId);
+            $fallbackCost = $item->cost_price ?? 0;
+            $totalCost = $quantity * $fallbackCost;
+            
+            $costBreakdown[] = [
+                'quantity' => $quantity,
+                'unit_cost' => $fallbackCost,
+                'total_cost' => $totalCost,
+                'note' => 'Using item cost_price as fallback - no cost layers available'
+            ];
+        }
+
         // Create negative cost layer for the removal
         InventoryCostLayer::create([
             'item_id' => $itemId,

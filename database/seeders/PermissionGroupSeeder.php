@@ -37,4 +37,12 @@ class PermissionGroupSeeder extends Seeder
                 'icon' => 'bx bx-group',
                 'sort_order' => 3,
             ],
-            [
+        ];
+
+        foreach ($groups as $group) {
+            PermissionGroup::firstOrCreate([
+                'name' => $group['name']
+            ], $group);
+        }
+    }
+}

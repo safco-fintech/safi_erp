@@ -26,13 +26,14 @@ class Branch extends Model
         return $this->hasMany(User::class);
     }
 
+    public function chartAccounts()
+    {
+        return $this->hasMany(ChartAccount::class);
+    }
+
     public function scopeActive($query)
     {
         return $query->where('status', 'active');
-    }
-
-    public function loans()
-    {
     }
 
     /**

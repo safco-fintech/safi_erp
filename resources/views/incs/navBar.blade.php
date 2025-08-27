@@ -73,11 +73,8 @@
 			</li>
 			@php
 				$today = \Carbon\Carbon::today()->toDateString();
-				$dueSchedules = \DB::table('loan_schedules')
-					->join('customers', 'loan_schedules.customer_id', '=', 'customers.id')
-					->where('loan_schedules.due_date', $today)
-					->select('customers.name', \DB::raw('(loan_schedules.principal + loan_schedules.interest) as amount_due'))
-					->get();
+				// Removed loan_schedules query - loan functionality not available
+				$dueSchedules = collect([]);
 			@endphp
 			<li class="nav-item dropdown dropdown-large">
 				<a class="nav-link dropdown-toggle dropdown-toggle-nocaret position-relative" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false"> <span class="alert-count" id="navbarNotificationCount">{{$dueSchedules->count()}}</span>

@@ -67,6 +67,16 @@ $isEdit = isset($customer);
                             </div>
         </div>
 
+        <div class="col-md-6 mb-3">
+            <label class="form-label">Status <span class="text-danger">*</span></label>
+            <select name="status" class="form-control @error('status') is-invalid @enderror">
+                <option value="active" {{ old('status', $customer->status ?? 'active') == 'active' ? 'selected' : '' }}>Active</option>
+                <option value="inactive" {{ old('status', $customer->status ?? 'active') == 'inactive' ? 'selected' : '' }}>Inactive</option>
+                <option value="suspended" {{ old('status', $customer->status ?? 'active') == 'suspended' ? 'selected' : '' }}>Suspended</option>
+            </select>
+            @error('status') <div class="invalid-feedback">{{ $message }}</div> @enderror
+        </div>
+
                         <div class="col-12 mb-3">
             <label class="form-label">Description</label>
             <textarea name="description" class="form-control @error('description') is-invalid @enderror"
@@ -115,7 +125,7 @@ $isEdit = isset($customer);
                         <div class="col-md-6 mb-3">
                             <label class="form-label">VAT Number</label>
                             <input type="text" name="vat_number" class="form-control @error('vat_number') is-invalid @enderror"
-                                value="{{ old('vat_number', $customer->vat_number ?? '') }}" placeholder="Enter VAT number" pattern="[0-9]+">
+                                value="{{ old('vat_number', $customer->vat_number ?? '') }}" placeholder="Enter VAT number">
                             <div class="form-text">Enter numbers only (no dashes or special characters)</div>
                             @error('vat_number') <div class="invalid-feedback">{{ $message }}</div> @enderror
                         </div>

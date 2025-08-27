@@ -133,13 +133,13 @@
                                         </div>
                                         <div class="row mb-3">
                                             <div class="col-sm-4"><strong>Selling Price:</strong></div>
-                                            <div class="col-sm-8">TZS {{ number_format($item->selling_price, 2) }}</div>
+                                            <div class="col-sm-8">TZS {{ number_format($item->unit_price, 2) }}</div>
                                         </div>
                                         <div class="row mb-0">
                                             <div class="col-sm-4"><strong>Profit Margin:</strong></div>
                                             <div class="col-sm-8">
                                                 @if($item->cost_price > 0)
-                                                    {{ number_format((($item->selling_price - $item->cost_price) / $item->cost_price) * 100, 2) }}%
+                                                    {{ number_format((($item->unit_price - $item->cost_price) / $item->cost_price) * 100, 2) }}%
                                                 @else
                                                     N/A
                                                 @endif

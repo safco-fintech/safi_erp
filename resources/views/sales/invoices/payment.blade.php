@@ -37,6 +37,16 @@
                                                    min="0.01" max="{{ $invoice->balance_due }}" step="0.01" required>
                                         </div>
                                         <small class="text-muted">Maximum amount: {{ number_format($invoice->balance_due, 2) }}</small>
+                                        @if($invoice->early_payment_discount_enabled && $invoice->isEarlyPaymentDiscountValid() && $invoice->calculateEarlyPaymentDiscount() > 0)
+                                        <div class="alert alert-success py-2 mt-2">
+                                            <small><i class="bx bx-check-circle me-1"></i>Suggested payment with early discount: <strong>{{ number_format($invoice->getAmountDueWithEarlyDiscount(), 2) }}</strong></small>
+                                        </div>
+                                        @endif
+                                        @if($invoice->late_payment_fees_enabled && $invoice->isOverdue() && $invoice->calculateLatePaymentFees() > 0)
+                                        <div class="alert alert-warning py-2 mt-2">
+                                            <small><i class="bx bx-exclamation-triangle me-1"></i>Amount with late fees: <strong>{{ number_format($invoice->getAmountDueWithLateFees(), 2) }}</strong></small>
+                                        </div>
+                                        @endif
                                         @error('amount') <div class="invalid-feedback d-block">{{ $message }}</div> @enderror
                                     </div>
                                 </div>
@@ -63,12 +73,24 @@
                                     </div>
                                 </div>
                                 <div class="col-md-6">
-                                    <div class="mb-3">
-                                        <label for="account_id" class="form-label">Account <span class="text-danger">*</span></label>
-                                        <select class="form-select" id="account_id" name="account_id" required>
-                                            <option value="">Select Payment Method First</option>
+                                    <div class="mb-3" id="bank_account_section" style="display: none;">
+                                        <label for="bank_account_id" class="form-label">Bank Account <span class="text-danger">*</span></label>
+                                        <select class="form-select select2-single" id="bank_account_id" name="bank_account_id">
+                                            <option value="">Select Bank Account</option>
+                                            @foreach($bankAccounts as $account)
+                                                <option value="{{ $account->id }}">{{ $account->name }} ({{ $account->account_number }})</option>
+                                            @endforeach
                                         </select>
-                                        @error('account_id') <div class="invalid-feedback d-block">{{ $message }}</div> @enderror
+                                        @error('bank_account_id') <div class="invalid-feedback d-block">{{ $message }}</div> @enderror
+                                    </div>
+                                    
+                                    <div class="mb-3" id="cash_deposit_section" style="display: none;">
+                                        <label for="cash_deposit_id" class="form-label">Customer Account</label>
+                                        <select class="form-select select2-single" id="cash_deposit_id" name="cash_deposit_id">
+                                            <option value="">Select Customer Account</option>
+                                        </select>
+                                        <small class="text-muted">Select a customer first to see their account and balance</small>
+                                        <div class="invalid-feedback"></div>
                                     </div>
                                 </div>
                             </div>
@@ -138,6 +160,37 @@
                             <span>Balance Due:</span>
                             <span class="text-danger fw-bold">{{ number_format($invoice->balance_due, 2) }}</span>
                         </div>
+
+                        <!-- Early Payment Discount Information -->
+                        @if($invoice->early_payment_discount_enabled && $invoice->isEarlyPaymentDiscountValid() && $invoice->calculateEarlyPaymentDiscount() > 0)
+                        <div class="d-flex justify-content-between mb-2">
+                            <span>Early Payment Discount:</span>
+                            <span class="text-success fw-bold">-{{ number_format($invoice->calculateEarlyPaymentDiscount(), 2) }}</span>
+                        </div>
+                        <div class="d-flex justify-content-between mb-2">
+                            <span>Amount with Early Discount:</span>
+                            <span class="text-success fw-bold">{{ number_format($invoice->getAmountDueWithEarlyDiscount(), 2) }}</span>
+                        </div>
+                        <div class="alert alert-success py-2 mb-2">
+                            <small><i class="bx bx-time me-1"></i>Early payment valid until: {{ $invoice->getEarlyPaymentDiscountExpiryDate()->format('M d, Y') }}</small>
+                        </div>
+                        @endif
+
+                        <!-- Late Payment Fees Information -->
+                        @if($invoice->late_payment_fees_enabled && $invoice->isOverdue() && $invoice->calculateLatePaymentFees() > 0)
+                        <div class="d-flex justify-content-between mb-2">
+                            <span>Late Payment Fees:</span>
+                            <span class="text-danger fw-bold">+{{ number_format($invoice->calculateLatePaymentFees(), 2) }}</span>
+                        </div>
+                        <div class="d-flex justify-content-between mb-2">
+                            <span>Amount with Late Fees:</span>
+                            <span class="text-danger fw-bold">{{ number_format($invoice->getAmountDueWithLateFees(), 2) }}</span>
+                        </div>
+                        <div class="alert alert-danger py-2 mb-2">
+                            <small><i class="bx bx-error me-1"></i>Overdue by {{ $invoice->getOverdueDays() }} days</small>
+                        </div>
+                        @endif
+
                         <hr>
                         <div class="d-flex justify-content-between">
                             <span>Status:</span>
@@ -197,12 +250,12 @@
 @push('scripts')
 <script>
 $(document).ready(function() {
-    // Bank accounts data
-    const bankAccounts = @json($bankAccounts);
-    
-    // Customer cash deposits data
-    const customerCashDeposits = @json($invoice->customer->collaterals);
-    
+    // Initialize Select2
+    $('.select2-single').select2({
+        theme: 'bootstrap-5',
+        width: '100%'
+    });
+
     // Validate amount doesn't exceed balance due
     $('#amount').on('change', function() {
         let amount = parseFloat($(this).val()) || 0;
@@ -214,32 +267,65 @@ $(document).ready(function() {
         }
     });
 
-    // Handle payment method selection
-    $('#payment_method').on('change', function() {
-        const method = $(this).val();
-        const accountSelect = $('#account_id');
+    // Handle payment method changes
+    $('#payment_method').change(function() {
+        const selectedMethod = $(this).val();
         
-        // Clear current options
-        accountSelect.empty();
-        accountSelect.append('<option value="">Select Account</option>');
+        // Hide all sections first
+        $('#bank_account_section, #cash_deposit_section').hide();
         
-        if (method === 'bank') {
-            // Show bank accounts
-            bankAccounts.forEach(function(account) {
-                accountSelect.append(`<option value="bank_${account.id}">${account.name} (${account.account_number})</option>`);
-            });
-        } else if (method === 'cash_deposit') {
-            // Show customer's cash deposits
-            if (customerCashDeposits.length > 0) {
-                customerCashDeposits.forEach(function(deposit) {
-                    const balance = parseFloat(deposit.amount || 0).toFixed(2);
-                    accountSelect.append(`<option value="deposit_${deposit.id}">${deposit.type.name} - Balance: TSHS ${balance}</option>`);
-                });
-            } else {
-                accountSelect.append('<option value="" disabled>No cash deposits available</option>');
+        // Show relevant section based on selection
+        if (selectedMethod === 'bank') {
+            $('#bank_account_section').show();
+        } else if (selectedMethod === 'cash_deposit') {
+            $('#cash_deposit_section').show();
+            
+            // Load customer account since we already have the customer
+            const customerId = '{{ $invoice->customer->encoded_id }}';
+            if (customerId) {
+                loadCustomerCashDeposits(customerId);
             }
         }
     });
+
+    // Load customer cash deposits
+    function loadCustomerCashDeposits(customerId) {
+        console.log('Loading cash deposits for customer:', customerId);
+        
+        $.ajax({
+            url: `/sales/invoices/customer/${customerId}/cash-deposits`,
+            type: 'GET',
+            headers: {
+                'X-Requested-With': 'XMLHttpRequest'
+            },
+            success: function(response) {
+                console.log('Cash deposits response:', response);
+                const select = $('#cash_deposit_id');
+                select.empty();
+                select.append('<option value="">Select Customer Account</option>');
+                
+                if (response.data && response.data.length > 0) {
+                    response.data.forEach(function(deposit) {
+                        // For customer balance, send a special value to indicate customer balance
+                        const depositId = String(deposit.id);
+                        const value = depositId.startsWith('customer_balance') ? 'customer_balance' : deposit.id;
+                        select.append(`<option value="${value}" data-balance-id="${deposit.id}">${deposit.balance_text}</option>`);
+                    });
+                    console.log('Added', response.data.length, 'balance options');
+                } else {
+                    select.append('<option value="">No customer accounts available</option>');
+                    console.log('No customer accounts available');
+                }
+            },
+            error: function(xhr) {
+                console.error('Error loading cash deposits:', xhr);
+                console.error('Response text:', xhr.responseText);
+                const select = $('#cash_deposit_id');
+                select.empty();
+                select.append('<option value="">Error loading accounts</option>');
+            }
+        });
+    }
 
     // Trigger change event on page load if payment method is already selected
     if ($('#payment_method').val()) {

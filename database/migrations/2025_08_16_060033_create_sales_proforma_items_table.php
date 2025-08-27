@@ -23,6 +23,7 @@ return new class extends Migration
             $table->decimal('vat_amount', 15, 2)->default(0);
             $table->decimal('discount_rate', 5, 2)->default(0);
             $table->decimal('discount_amount', 15, 2)->default(0);
+            $table->enum('discount_type', ['percentage', 'fixed'])->default('percentage');
             $table->decimal('subtotal', 15, 2);
             $table->decimal('total', 15, 2);
             

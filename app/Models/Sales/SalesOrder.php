@@ -11,6 +11,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
@@ -149,6 +150,32 @@ class SalesOrder extends Model
         return $this->belongsTo(Company::class);
     }
 
+    public function invoice(): HasOne
+    {
+        return $this->hasOne(\App\Models\Sales\SalesInvoice::class, 'sales_order_id');
+    }
+
+    public function delivery(): HasOne
+    {
+        return $this->hasOne(\App\Models\Sales\Delivery::class, 'sales_order_id');
+    }
+
+    /**
+     * Check if order has been converted to invoice
+     */
+    public function hasInvoice(): bool
+    {
+        return $this->invoice()->exists();
+    }
+
+    /**
+     * Check if order has been converted to delivery
+     */
+    public function hasDelivery(): bool
+    {
+        return $this->delivery()->exists();
+    }
+
     /**
      * Scopes
      */
@@ -200,7 +227,8 @@ class SalesOrder extends Model
             'ready_for_delivery' => 'primary',
             'delivered' => 'success',
             'cancelled' => 'danger',
-            'on_hold' => 'warning'
+            'on_hold' => 'warning',
+            'converted_to_invoice' => 'info'
         ];
 
         $color = $colors[$this->status] ?? 'secondary';

@@ -2,9 +2,13 @@
 
 namespace App\Models;
 
+use App\Models\Sales\SalesInvoice;
+use App\Models\Sales\SalesOrder;
+use App\Models\Sales\SalesProforma;
 use App\Traits\LogsActivity;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Vinkla\Hashids\Facades\Hashids;
 
 class Customer extends Model
 {
@@ -18,7 +22,6 @@ class Customer extends Model
         'email',
         'branch_id',
         'company_id',
-        'password',
         'has_cash_deposit',
         'status',
         'credit_limit',
@@ -26,49 +29,15 @@ class Customer extends Model
         'company_registration_number',
         'tin_number',
         'vat_number',
-        'idType',
-        'idNumber',
-        'work',
-        'workAddress',
-        'phone1',
-        'phone2',
-        'category',
-        'registrar',
-        'dob',
-        'region_id',
-        'district_id',
-        'sex',
-        'dateRegistered',
-        'relation',
-        'photo',
-        'document',
     ];
 
-    protected $hidden = [
-        'password',
-    ];
 
     protected $casts = [
-        'dob' => 'date',
-        'dateRegistered' => 'date',
         'has_cash_deposit' => 'boolean',
     ];
 
-    // Relationships
-    public function region()
-    {
-        return $this->belongsTo(Region::class);
-    }
 
-    public function district()
-    {
-        return $this->belongsTo(District::class);
-    }
 
-    public function user()
-    {
-        return $this->belongsTo(User::class, 'registrar');
-    }
 
     public function branch()
     {
@@ -87,11 +56,6 @@ class Customer extends Model
 
 
 
-    public function ledGroups()
-    {
-    }
-
-
     // Mutator for customer number
     public function setCustomerNoAttribute($value)
     {
@@ -102,32 +66,79 @@ class Customer extends Model
         }
     }
 
-    public function filetypes()
-    {
-        return $this->belongsToMany(Filetype::class, 'customer_file_types')
-            ->withPivot('document_path')
-            ->withTimestamps();
-    }
 
+    /**
+     * Get the customer's net cash deposit balance
+     * (Total deposits - Total withdrawals from payment table)
+     */
     public function getCashDepositBalanceAttribute()
     {
-        return 20000000;
+        $totalDeposits = $this->cashDeposits()->sum('amount');
+        $totalWithdrawals = $this->payments()->sum('amount');
+        
+        return $totalDeposits - $totalWithdrawals;
+    }
+
+    /**
+     * Get the customer's complete account balance
+     * (Available cash deposits + Total receipts - Total payments)
+     */
+    public function getCompleteAccountBalanceAttribute()
+    {
+        // Get total cash deposits
+        $totalDeposits = $this->cashDeposits()->sum('amount');
+        
+        // Get total amount used from cash deposits (via payments)
+        $totalUsedFromDeposits = $this->payments()
+            ->whereNotNull('cash_deposit_id')
+            ->sum('amount');
+        
+        // Available cash deposits = total deposits - used amount
+        $availableDeposits = $totalDeposits - $totalUsedFromDeposits;
+        
+        // Get other receipts and payments
+        $totalReceipts = $this->receipts()->sum('amount');
+        $totalPayments = $this->payments()->sum('amount');
+        
+        return $availableDeposits + $totalReceipts - $totalPayments;
+    }
+
+    /**
+     * Get available cash deposits for the customer (excluding used amounts)
+     */
+    public function getAvailableCashDeposits()
+    {
+        $deposits = $this->cashDeposits()->with('type')->get();
+        
+        // Calculate available amount for each deposit
+        foreach ($deposits as $deposit) {
+            $usedAmount = $this->payments()
+                ->where('cash_deposit_id', $deposit->id)
+                ->sum('amount');
+            
+            $deposit->available_amount = max(0, $deposit->amount - $usedAmount);
+        }
+        
+        // Return only deposits with available amount > 0
+        return $deposits->filter(function ($deposit) {
+            return $deposit->available_amount > 0;
+        });
     }
 
     // Sales Relationships
     public function salesOrders()
     {
-        return $this->hasMany(\App\Models\Sales\SalesOrder::class);
+        return $this->hasMany(SalesOrder::class);
     }
 
     public function salesProformas()
     {
-        return $this->hasMany(\App\Models\Sales\SalesProforma::class);
+        return $this->hasMany(SalesProforma::class);
     }
 
     public function salesInvoices()
     {
-        return $this->hasMany(\App\Models\Sales\SalesInvoice::class);
+        return $this->hasMany(SalesInvoice::class);
     }
 
     public function salesDeliveries()
@@ -156,6 +167,10 @@ class Customer extends Model
         return $this->hasMany(GlTransaction::class);
     }
 
+    public function cashDeposits()
+    {
+        return $this->hasMany(CashDeposit::class);
+    }
 
 
     // Computed Attributes
@@ -194,6 +209,11 @@ class Customer extends Model
         $debits = $this->glTransactions()->where('nature', 'debit')->sum('amount');
         $credits = $this->glTransactions()->where('nature', 'credit')->sum('amount');
         return $debits - $credits;
+    }
+
+    public function getEncodedIdAttribute()
+    {
+        return Hashids::encode($this->id);
     }
 
     // Scopes

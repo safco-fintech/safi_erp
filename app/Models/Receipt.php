@@ -132,4 +132,15 @@ class Receipt extends Model
         }
         return $value;
     }
+
+    /**
+     * Get the payment method display name
+     */
+    public function getPaymentMethodAttribute()
+    {
+        if ($this->bank_account_id && $this->bankAccount) {
+            return $this->bankAccount->name;
+        }
+        return 'Cash';
+    }
 }

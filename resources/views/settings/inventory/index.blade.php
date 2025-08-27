@@ -356,6 +356,55 @@
                                                     </div>
                                                 </div>
                                             </div>
+
+                                            <!-- Payment Terms Account Settings -->
+                                            <div class="row">
+                                                <div class="col-md-6">
+                                                    <div class="mb-3">
+                                                        <label for="default_early_payment_discount_account" class="form-label">Default Early Payment Discount Account</label>
+                                                        <select class="form-select" id="default_early_payment_discount_account" name="default_early_payment_discount_account">
+                                                            <option value="">Select Early Payment Discount Account (Expense)</option>
+                                                            @foreach($earlyPaymentDiscountAccounts as $account)
+                                                            <option value="{{ $account->id }}" {{ old('default_early_payment_discount_account', $currentSettings['default_early_payment_discount_account'] ?? '') == $account->id ? 'selected' : '' }}>
+                                                                {{ $account->account_code }} - {{ $account->account_name }}
+                                                            </option>
+                                                            @endforeach
+                                                        </select>
+                                                        <small class="text-muted">Account used for early payment discount expenses</small>
+                                                    </div>
+                                                </div>
+                                                <div class="col-md-6">
+                                                    <div class="mb-3">
+                                                        <label for="default_late_payment_fees_account" class="form-label">Default Late Payment Fees Account</label>
+                                                        <select class="form-select" id="default_late_payment_fees_account" name="default_late_payment_fees_account">
+                                                            <option value="">Select Late Payment Fees Account (Revenue)</option>
+                                                            @foreach($latePaymentFeesAccounts as $account)
+                                                            <option value="{{ $account->id }}" {{ old('default_late_payment_fees_account', $currentSettings['default_late_payment_fees_account'] ?? '') == $account->id ? 'selected' : '' }}>
+                                                                {{ $account->account_code }} - {{ $account->account_name }}
+                                                            </option>
+                                                            @endforeach
+                                                        </select>
+                                                        <small class="text-muted">Account used for late payment fees income</small>
+                                                    </div>
+                                                </div>
+                                            </div>
+
+                                            <div class="row">
+                                                <div class="col-md-6">
+                                                    <div class="mb-3">
+                                                        <label for="default_receivable_account" class="form-label">Default Accounts Receivable Account</label>
+                                                        <select class="form-select" id="default_receivable_account" name="default_receivable_account">
+                                                            <option value="">Select Accounts Receivable Account (Asset)</option>
+                                                            @foreach($receivableAccounts as $account)
+                                                            <option value="{{ $account->id }}" {{ old('default_receivable_account', $currentSettings['default_receivable_account'] ?? '') == $account->id ? 'selected' : '' }}>
+                                                                {{ $account->account_code }} - {{ $account->account_name }}
+                                                            </option>
+                                                            @endforeach
+                                                        </select>
+                                                        <small class="text-muted">Account used for accounts receivable tracking</small>
+                                                    </div>
+                                                </div>
+                                            </div>
                                         </div>
                                     </div>
                                 </div>
@@ -443,11 +492,23 @@ function setDefaults(type) {
             document.getElementById('enable_expiry_tracking').checked = true;
             document.getElementById('enable_serial_tracking').checked = false;
             document.getElementById('default_location').value = 'Store Floor';
-            document.getElementById('default_inventory_account').value = '1301';
-            document.getElementById('default_sales_account').value = '4001';
-            document.getElementById('default_cost_account').value = '5001';
-            document.getElementById('default_opening_balance_account').value = '3001';
+            
+            // Set default accounts for retail - Complete double-entry flow
+            setAccountValue('default_inventory_account', 'Inventory'); // Asset - Inventory
+            setAccountValue('default_sales_account', 'Sales Revenue'); // Revenue - Sales
+            setAccountValue('default_cost_account', 'Cost of Goods Sold'); // Expense - COGS
+            setAccountValue('default_opening_balance_account', 'Retained Earnings'); // Equity - Opening Balance
+            setAccountValue('default_vat_account', 'VAT Payable'); // Liability - VAT
+            setAccountValue('default_withholding_tax_account', 'Withholding Tax Payable'); // Liability - WHT
+            setAccountValue('default_withholding_tax_expense_account', 'Withholding Tax Expense'); // Expense - WHT
+            setAccountValue('default_purchase_payable_account', 'Accounts Payable'); // Liability - Payables
+            setAccountValue('default_discount_account', 'Discount Expense'); // Expense - Discounts
+            setAccountValue('default_discount_income_account', 'Discount Income'); // Revenue - Discounts
+            setAccountValue('default_early_payment_discount_account', 'Early Payment Discount Expense'); // Expense - Early Payment Discounts
+            setAccountValue('default_late_payment_fees_account', 'Late Payment Fees Income'); // Revenue - Late Payment Fees
+            setAccountValue('default_receivable_account', 'Accounts Receivable'); // Asset - Receivables
             break;
+            
         case 'warehouse':
             document.getElementById('low_stock_threshold').value = 20;
             document.getElementById('auto_reorder_point').value = 10;
@@ -458,11 +519,23 @@ function setDefaults(type) {
             document.getElementById('enable_expiry_tracking').checked = true;
             document.getElementById('enable_serial_tracking').checked = false;
             document.getElementById('default_location').value = 'Main Warehouse';
-            document.getElementById('default_inventory_account').value = '1301';
-            document.getElementById('default_sales_account').value = '4002';
-            document.getElementById('default_cost_account').value = '5001';
-            document.getElementById('default_opening_balance_account').value = '3001';
+            
+            // Set default accounts for warehouse - Complete double-entry flow
+            setAccountValue('default_inventory_account', 'Inventory'); // Asset - Inventory
+            setAccountValue('default_sales_account', 'Sales Revenue'); // Revenue - Sales
+            setAccountValue('default_cost_account', 'Cost of Goods Sold'); // Expense - COGS
+            setAccountValue('default_opening_balance_account', 'Retained Earnings'); // Equity - Opening Balance
+            setAccountValue('default_vat_account', 'VAT Payable'); // Liability - VAT
+            setAccountValue('default_withholding_tax_account', 'Withholding Tax Payable'); // Liability - WHT
+            setAccountValue('default_withholding_tax_expense_account', 'Withholding Tax Expense'); // Expense - WHT
+            setAccountValue('default_purchase_payable_account', 'Accounts Payable'); // Liability - Payables
+            setAccountValue('default_discount_account', 'Discount Expense'); // Expense - Discounts
+            setAccountValue('default_discount_income_account', 'Discount Income'); // Revenue - Discounts
+            setAccountValue('default_early_payment_discount_account', 'Early Payment Discount Expense'); // Expense - Early Payment Discounts
+            setAccountValue('default_late_payment_fees_account', 'Late Payment Fees Income'); // Revenue - Late Payment Fees
+            setAccountValue('default_receivable_account', 'Accounts Receivable'); // Asset - Receivables
             break;
+            
         case 'manufacturing':
             document.getElementById('low_stock_threshold').value = 50;
             document.getElementById('auto_reorder_point').value = 25;
@@ -473,10 +546,21 @@ function setDefaults(type) {
             document.getElementById('enable_expiry_tracking').checked = true;
             document.getElementById('enable_serial_tracking').checked = true;
             document.getElementById('default_location').value = 'Production Floor';
-            document.getElementById('default_inventory_account').value = '1302';
-            document.getElementById('default_sales_account').value = '4002';
-            document.getElementById('default_cost_account').value = '5002';
-            document.getElementById('default_opening_balance_account').value = '3001';
+            
+            // Set default accounts for manufacturing - Complete double-entry flow
+            setAccountValue('default_inventory_account', 'Raw Materials'); // Asset - Raw Materials
+            setAccountValue('default_sales_account', 'Sales Revenue'); // Revenue - Sales
+            setAccountValue('default_cost_account', 'Cost of Goods Sold'); // Expense - COGS
+            setAccountValue('default_opening_balance_account', 'Retained Earnings'); // Equity - Opening Balance
+            setAccountValue('default_vat_account', 'VAT Payable'); // Liability - VAT
+            setAccountValue('default_withholding_tax_account', 'Withholding Tax Payable'); // Liability - WHT
+            setAccountValue('default_withholding_tax_expense_account', 'Withholding Tax Expense'); // Expense - WHT
+            setAccountValue('default_purchase_payable_account', 'Accounts Payable'); // Liability - Payables
+            setAccountValue('default_discount_account', 'Discount Expense'); // Expense - Discounts
+            setAccountValue('default_discount_income_account', 'Discount Income'); // Revenue - Discounts
+            setAccountValue('default_early_payment_discount_account', 'Early Payment Discount Expense'); // Expense - Early Payment Discounts
+            setAccountValue('default_late_payment_fees_account', 'Late Payment Fees Income'); // Revenue - Late Payment Fees
+            setAccountValue('default_receivable_account', 'Accounts Receivable'); // Asset - Receivables
             break;
     }
     
@@ -484,10 +568,24 @@ function setDefaults(type) {
     Swal.fire({
         icon: 'success',
         title: 'Settings Applied!',
-        text: `${type.charAt(0).toUpperCase() + type.slice(1)} defaults have been applied.`,
-        timer: 2000,
+        text: `${type.charAt(0).toUpperCase() + type.slice(1)} defaults have been applied with complete double-entry accounting flow.`,
+        timer: 3000,
         showConfirmButton: false
     });
+}
+
+// Helper function to set account values by account name
+function setAccountValue(selectId, accountName) {
+    const select = document.getElementById(selectId);
+    if (select) {
+        // Find the option with the matching account name
+        for (let option of select.options) {
+            if (option.text.includes(accountName)) {
+                select.value = option.value;
+                break;
+            }
+        }
+    }
 }
 
 function resetForm() {
@@ -510,12 +608,23 @@ function resetForm() {
             document.getElementById('enable_expiry_tracking').checked = true;
             document.getElementById('enable_serial_tracking').checked = false;
             document.getElementById('default_location').value = 'Main Warehouse';
-            document.getElementById('default_inventory_account').value = '1301';
-            document.getElementById('default_sales_account').value = '4001';
-            document.getElementById('default_cost_account').value = '5001';
-            document.getElementById('default_opening_balance_account').value = '3001';
             
-            Swal.fire('Reset!', 'Form has been reset to default values.', 'success');
+            // Reset to default accounts - Complete double-entry flow
+            setAccountValue('default_inventory_account', 'Inventory');
+            setAccountValue('default_sales_account', 'Sales Revenue');
+            setAccountValue('default_cost_account', 'Cost of Goods Sold');
+            setAccountValue('default_opening_balance_account', 'Retained Earnings');
+            setAccountValue('default_vat_account', 'VAT Payable');
+            setAccountValue('default_withholding_tax_account', 'Withholding Tax Payable');
+            setAccountValue('default_withholding_tax_expense_account', 'Withholding Tax Expense');
+            setAccountValue('default_purchase_payable_account', 'Accounts Payable');
+            setAccountValue('default_discount_account', 'Discount Expense');
+            setAccountValue('default_discount_income_account', 'Discount Income');
+            setAccountValue('default_early_payment_discount_account', 'Early Payment Discount Expense');
+            setAccountValue('default_late_payment_fees_account', 'Late Payment Fees Income');
+            setAccountValue('default_receivable_account', 'Accounts Receivable');
+            
+            Swal.fire('Reset!', 'Form has been reset to default values with complete double-entry accounting flow.', 'success');
         }
     });
 }
@@ -534,8 +643,15 @@ document.addEventListener('DOMContentLoaded', function() {
         // Add a note below the field
         const note = document.createElement('small');
         note.className = 'text-danger d-block mt-1';
-        note.innerHTML = '<i class="bx bx-info-circle me-1"></i>Cost method cannot be changed once set.';
+        note.innerHTML = '<i class="bx bx-info-circle me-1"></i>Cost method cannot be changed once set. Current method: <strong>' + currentCostMethod.toUpperCase() + '</strong>';
         costMethodField.parentNode.appendChild(note);
+        
+        // Add a hidden input to preserve the value
+        const hiddenInput = document.createElement('input');
+        hiddenInput.type = 'hidden';
+        hiddenInput.name = 'cost_method';
+        hiddenInput.value = currentCostMethod;
+        costMethodField.parentNode.appendChild(hiddenInput);
     }
 });
 </script>

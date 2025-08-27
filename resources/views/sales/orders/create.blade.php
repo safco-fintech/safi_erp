@@ -8,7 +8,7 @@
         <x-breadcrumbs-with-icons :links="[
             ['label' => 'Dashboard', 'url' => route('dashboard'), 'icon' => 'bx bx-home'],
             ['label' => 'Sales', 'url' => route('sales.index'), 'icon' => 'bx bx-shopping-bag'],
-            ['label' => 'Sales Orders', 'url' => route('sales.orders.index'), 'icon' => 'bx bx-cart'],
+            ['label' => 'Orders', 'url' => route('sales.orders.index'), 'icon' => 'bx bx-shopping-cart'],
             ['label' => 'Create', 'url' => '#', 'icon' => 'bx bx-plus']
         ]" />
         <h6 class="mb-0 text-uppercase">CREATE SALES ORDER</h6>
@@ -16,7 +16,7 @@
 
         <div class="card">
             <div class="card-header bg-primary text-white">
-                <h5 class="mb-0"><i class="bx bx-cart me-2"></i>New Sales Order</h5>
+                <h5 class="mb-0"><i class="bx bx-shopping-cart me-2"></i>New Sales Order</h5>
             </div>
             <div class="card-body">
                 <form id="order-form">
@@ -47,7 +47,7 @@
 
                         <div class="col-md-3">
                             <div class="mb-3">
-                                <label for="expected_delivery_date" class="form-label">Expected Delivery <span class="text-danger">*</span></label>
+                                <label for="expected_delivery_date" class="form-label">Expected Delivery Date <span class="text-danger">*</span></label>
                                 <input type="date" class="form-control" id="expected_delivery_date" name="expected_delivery_date" 
                                        value="{{ date('Y-m-d', strtotime('+7 days')) }}" required>
                                 <div class="invalid-feedback"></div>
@@ -55,27 +55,27 @@
                         </div>
                     </div>
 
-                    <!-- Payment Terms -->
+                    <!-- Payment Information -->
                     <div class="row">
                         <div class="col-md-6">
                             <div class="mb-3">
-                                <label for="payment_terms" class="form-label">Payment Terms <span class="text-danger">*</span></label>
-                                <select class="form-select" id="payment_terms" name="payment_terms" required>
-                                    <option value="immediate">Immediate</option>
-                                    <option value="net_15">Net 15</option>
-                                    <option value="net_30">Net 30</option>
-                                    <option value="net_45">Net 45</option>
-                                    <option value="net_60">Net 60</option>
+                                <label for="payment_terms" class="form-label">Payment Terms</label>
+                                <select class="form-select" id="payment_terms" name="payment_terms">
+                                    <option value="immediate">Immediate Payment</option>
+                                    <option value="net_15">Net 15 Days</option>
+                                    <option value="net_30" selected>Net 30 Days</option>
+                                    <option value="net_45">Net 45 Days</option>
+                                    <option value="net_60">Net 60 Days</option>
                                     <option value="custom">Custom</option>
                                 </select>
                                 <div class="invalid-feedback"></div>
                             </div>
                         </div>
                         <div class="col-md-6">
-                            <div class="mb-3" id="custom-payment-days" style="display: none;">
+                            <div class="mb-3">
                                 <label for="payment_days" class="form-label">Payment Days</label>
                                 <input type="number" class="form-control" id="payment_days" name="payment_days" 
-                                       value="0" min="0" placeholder="Enter payment days">
+                                       placeholder="Number of days for payment" min="0">
                                 <div class="invalid-feedback"></div>
                             </div>
                         </div>
@@ -96,14 +96,13 @@
                                 <table class="table" id="items-table">
                                     <thead>
                                         <tr>
-                                            <th width="20%">Item</th>
-                                            <th width="12%">Quantity</th>
-                                            <th width="12%">Unit Price</th>
-                                            <th width="10%">Discount</th>
-                                            <th width="10%">VAT</th>
-                                            <th width="12%">Total</th>
+                                            <th width="25%">Item</th>
+                                            <th width="15%">Quantity</th>
+                                            <th width="15%">Unit Price</th>
+                                            <th width="15%">VAT</th>
+                                            <th width="15%">Total</th>
                                             <th width="10%">Action</th>
-                                            <th width="4%"></th>
+                                            <th width="5%"></th>
                                         </tr>
                                     </thead>
                                     <tbody id="items-tbody">
@@ -111,19 +110,21 @@
                                     </tbody>
                                     <tfoot>
                                         <tr>
-                                            <td colspan="5" class="text-end"><strong>Subtotal:</strong></td>
+                                            <td colspan="4" class="text-end"><strong>Subtotal:</strong></td>
                                             <td><strong id="subtotal">0.00</strong></td>
                                             <td></td>
                                             <td></td>
                                         </tr>
+                                        <input type="hidden" name="subtotal" id="subtotal-input" value="0">
                                         <tr id="vat-row" style="display: none;">
-                                            <td colspan="5" class="text-end"><strong>VAT (<span id="vat-rate-display">0</span>%):</strong></td>
+                                            <td colspan="4" class="text-end"><strong>VAT (<span id="vat-rate-display">0</span>%):</strong></td>
                                             <td><strong id="vat-amount">0.00</strong></td>
                                             <td></td>
                                             <td></td>
                                         </tr>
+                                        <input type="hidden" name="vat_amount" id="vat-amount-input" value="0">
                                         <tr>
-                                            <td colspan="5" class="text-end"><strong>Additional Tax:</strong></td>
+                                            <td colspan="4" class="text-end"><strong>Additional Tax:</strong></td>
                                             <td>
                                                 <input type="number" class="form-control" id="tax_amount" name="tax_amount" 
                                                        value="0" step="0.01" min="0">
@@ -132,7 +133,7 @@
                                             <td></td>
                                         </tr>
                                         <tr>
-                                            <td colspan="5" class="text-end"><strong>Discount:</strong></td>
+                                            <td colspan="4" class="text-end"><strong>Discount:</strong></td>
                                             <td>
                                                 <input type="number" class="form-control" id="discount_amount" name="discount_amount" 
                                                        value="0" step="0.01" min="0">
@@ -141,18 +142,13 @@
                                             <td></td>
                                         </tr>
                                         <tr class="table-info">
-                                            <td colspan="5" class="text-end"><strong>Total Amount:</strong></td>
+                                            <td colspan="4" class="text-end"><strong>Total Amount:</strong></td>
                                             <td><strong id="total-amount">0.00</strong></td>
                                             <td></td>
                                             <td></td>
                                         </tr>
+                                        <input type="hidden" name="total_amount" id="total-amount-input" value="0">
                                     </tfoot>
-                                    
-                                    <!-- Hidden fields for form submission -->
-                                    <input type="hidden" name="subtotal" id="subtotal-input" value="0">
-                                    <input type="hidden" name="vat_amount" id="vat-amount-input" value="0">
-                                    <input type="hidden" name="discount_amount" id="discount-amount-input" value="0">
-                                    <input type="hidden" name="total_amount" id="total-amount-input" value="0">
                                 </table>
                             </div>
                         </div>
@@ -164,7 +160,7 @@
                             <div class="mb-3">
                                 <label for="notes" class="form-label">Notes</label>
                                 <textarea class="form-control" id="notes" name="notes" rows="4" 
-                                          placeholder="Additional notes for this proforma..."></textarea>
+                                          placeholder="Additional notes for this order..."></textarea>
                             </div>
                         </div>
                         <div class="col-md-6">
@@ -208,7 +204,7 @@
                             <option value="{{ $item->id }}" 
                                     data-name="{{ $item->name }}" 
                                     data-code="{{ $item->code }}"
-                                    data-price="{{ $item->selling_price }}"
+                                    data-price="{{ $item->unit_price }}"
                                     data-stock="{{ $item->current_stock }}"
                                     data-unit="{{ $item->unit_of_measure }}">
                                 {{ $item->name }} ({{ $item->code }}) - Stock: {{ $item->current_stock }}
@@ -230,26 +226,7 @@
                         </div>
                     </div>
                 </div>
-                <div class="row">
-                    <div class="col-md-6">
-                        <div class="mb-3">
-                            <label for="modal_discount_type" class="form-label">Discount Type</label>
-                            <select class="form-select" id="modal_discount_type">
-                                <option value="fixed">Fixed Amount</option>
-                                <option value="percent">Percentage (%)</option>
-                            </select>
-                        </div>
-                    </div>
-                    <div class="col-md-6">
-                        <div class="mb-3">
-                            <label for="modal_discount_value" class="form-label">Discount Value</label>
-                            <div class="input-group">
-                                <input type="number" class="form-control" id="modal_discount_value" value="0" step="0.01" min="0">
-                                <span class="input-group-text" id="discount-unit">Amount</span>
-                            </div>
-                        </div>
-                    </div>
-                </div>
+
                 <div class="row">
                     <div class="col-md-6">
                         <div class="mb-3">
@@ -278,14 +255,7 @@
                             </div>
                         </div>
                     </div>
-                    <div class="col-md-6">
-                        <div class="mb-3">
-                            <label class="form-label">Discount Amount</label>
-                            <div class="form-control-plaintext border rounded p-2 bg-light">
-                                <strong id="modal_discount_preview">0.00</strong>
-                            </div>
-                        </div>
-                    </div>
+
                 </div>
                 <div class="mb-3">
                     <label for="modal_description" class="form-label">Description</label>
@@ -341,14 +311,11 @@ $(document).ready(function() {
     });
 
     // Modal item calculations
-    $('#modal_quantity, #modal_unit_price, #modal_discount_value, #modal_item_vat_rate').on('input', function() {
+    $('#modal_quantity, #modal_unit_price, #modal_item_vat_rate').on('input', function() {
         calculateModalItemTotal();
     });
 
-    $('#modal_item_vat_type, #modal_discount_type').on('change', function() {
-        if ($(this).attr('id') === 'modal_discount_type') {
-            updateDiscountInputLabel();
-        }
+    $('#modal_item_vat_type').on('change', function() {
         calculateModalItemTotal();
     });
 
@@ -359,8 +326,6 @@ $(document).ready(function() {
         const itemCode = $('#modal_item_id option:selected').data('code');
         const quantity = parseFloat($('#modal_quantity').val()) || 0;
         const unitPrice = parseFloat($('#modal_unit_price').val()) || 0;
-        const discountType = $('#modal_discount_type').val();
-        const discountValue = parseFloat($('#modal_discount_value').val()) || 0;
         const description = $('#modal_description').val();
         const itemVatType = $('#modal_item_vat_type').val();
         const itemVatRate = parseFloat($('#modal_item_vat_rate').val()) || 0;
@@ -376,21 +341,9 @@ $(document).ready(function() {
             return;
         }
 
-        // Calculate discount amount
-        const baseAmount = quantity * unitPrice;
-        let discountAmount = 0;
-        let discountPercentage = 0;
-        
-        if (discountType === 'percent') {
-            discountPercentage = discountValue;
-            discountAmount = baseAmount * (discountValue / 100);
-        } else {
-            discountAmount = discountValue;
-            discountPercentage = baseAmount > 0 ? (discountValue / baseAmount) * 100 : 0;
-        }
-
         // Calculate item total with VAT
-        let lineTotal = baseAmount - discountAmount;
+        const baseAmount = quantity * unitPrice;
+        let lineTotal = baseAmount;
         let itemVatAmount = 0;
         
         if (itemVatType === 'vat_inclusive' && itemVatRate > 0) {
@@ -404,7 +357,6 @@ $(document).ready(function() {
         itemCounter++;
 
         const vatDisplay = itemVatType === 'no_vat' ? 'No VAT' : `${itemVatRate}% (${itemVatType.replace('_', ' ')})`;
-        const discountDisplay = discountType === 'fixed' ? `${discountAmount.toFixed(2)}` : `${discountPercentage.toFixed(1)}%`;
 
         const row = `
             <tr data-item-id="${itemId}" data-row-id="${itemCounter}">
@@ -416,8 +368,6 @@ $(document).ready(function() {
                     <input type="hidden" name="items[${itemCounter}][vat_type]" value="${itemVatType}">
                     <input type="hidden" name="items[${itemCounter}][vat_rate]" value="${itemVatRate}">
                     <input type="hidden" name="items[${itemCounter}][vat_amount]" value="${itemVatAmount}">
-                    <input type="hidden" name="items[${itemCounter}][discount_type]" value="${discountType}">
-                    <input type="hidden" name="items[${itemCounter}][discount_rate]" value="${discountPercentage}">
                     <input type="hidden" name="items[${itemCounter}][line_total]" value="${lineTotal}">
                 </td>
                 <td>
@@ -431,10 +381,7 @@ $(document).ready(function() {
                            step="0.01" min="0" data-row="${itemCounter}">
                 </td>
                 <td>
-                    <input type="number" class="form-control item-discount" 
-                           name="items[${itemCounter}][discount_amount]" value="${discountAmount}" 
-                           step="0.01" min="0" data-row="${itemCounter}">
-                    <small class="text-muted">${discountDisplay}</small>
+                    <span class="form-control-plaintext">${vatDisplay}</span>
                 </td>
                 <td>
                     <small class="text-muted">${vatDisplay}</small>
@@ -463,7 +410,7 @@ $(document).ready(function() {
     });
 
     // Recalculate on input change
-    $(document).on('input', '.item-quantity, .item-price, .item-discount, #tax_amount, #discount_amount', function() {
+    $(document).on('input', '.item-quantity, .item-price, #tax_amount, #discount_amount', function() {
         const row = $(this).data('row');
         if (row) {
             updateRowTotal(row);
@@ -471,22 +418,12 @@ $(document).ready(function() {
         calculateTotals();
     });
 
-            // Handle payment terms change
-        $('#payment_terms').change(function() {
-            if ($(this).val() === 'custom') {
-                $('#custom-payment-days').show();
-            } else {
-                $('#custom-payment-days').hide();
-                $('#payment_days').val(0);
-            }
-        });
-
-        // Form submission
-        $('#order-form').submit(function(e) {
+    // Form submission
+    $('#order-form').submit(function(e) {
         e.preventDefault();
         
         if ($('#items-tbody tr').length === 0) {
-            Swal.fire('Error', 'Please add at least one item to the proforma', 'error');
+            Swal.fire('Error', 'Please add at least one item to the order', 'error');
             return;
         }
 
@@ -509,7 +446,7 @@ $(document).ready(function() {
                         icon: 'success',
                         confirmButtonText: 'OK'
                     }).then(() => {
-                        window.location.href = '{{ route("sales.proformas.index") }}';
+                        window.location.href = '{{ route("sales.orders.index") }}';
                     });
                 } else {
                     Swal.fire('Error', response.message, 'error');
@@ -525,7 +462,7 @@ $(document).ready(function() {
                 }
             },
             complete: function() {
-                submitBtn.prop('disabled', false).html('<i class="bx bx-check me-1"></i>Create Proforma');
+                submitBtn.prop('disabled', false).html('<i class="bx bx-check me-1"></i>Create Order');
             }
         });
     });
@@ -533,15 +470,15 @@ $(document).ready(function() {
     function updateRowTotal(row) {
         const quantity = parseFloat($(`input[name="items[${row}][quantity]"]`).val()) || 0;
         const unitPrice = parseFloat($(`input[name="items[${row}][unit_price]"]`).val()) || 0;
-        const discountAmount = parseFloat($(`input[name="items[${row}][discount_amount]"]`).val()) || 0;
         const itemVatType = $(`input[name="items[${row}][vat_type]"]`).val();
         const itemVatRate = parseFloat($(`input[name="items[${row}][vat_rate]"]`).val()) || 0;
         
-        let lineTotal = (quantity * unitPrice) - discountAmount;
+        let lineTotal = quantity * unitPrice;
         let itemVatAmount = 0;
         
-        // Calculate VAT amount
+        // Apply individual item VAT
         if (itemVatType === 'vat_inclusive' && itemVatRate > 0) {
+            // VAT is already included in the line total
             const vatFactor = itemVatRate / 100;
             itemVatAmount = lineTotal * vatFactor / (1 + vatFactor);
         } else if (itemVatType === 'vat_exclusive' && itemVatRate > 0) {
@@ -549,36 +486,36 @@ $(document).ready(function() {
             lineTotal += itemVatAmount;
         }
         
-        // Update the VAT amount field
+        // Update hidden fields
         $(`input[name="items[${row}][vat_amount]"]`).val(itemVatAmount.toFixed(2));
         $(`input[name="items[${row}][line_total]"]`).val(lineTotal.toFixed(2));
+        
         $(`tr[data-row-id="${row}"] .item-total`).text(`${lineTotal.toFixed(2)}`);
     }
 
     function calculateTotals() {
         let subtotal = 0;
         let totalVatFromItems = 0;
-        let totalDiscountFromItems = 0;
         
-        // Calculate subtotal, individual VAT amounts, and total discount
+        // Calculate subtotal and individual VAT amounts
         $('.item-total').each(function(index) {
             const rowId = $(this).closest('tr').data('row-id');
             const itemVatType = $(`input[name="items[${rowId}][vat_type]"]`).val();
             const itemVatRate = parseFloat($(`input[name="items[${rowId}][vat_rate]"]`).val()) || 0;
-            const itemVatAmount = parseFloat($(`input[name="items[${rowId}][vat_amount]"]`).val()) || 0;
-            const itemDiscountAmount = parseFloat($(`input[name="items[${rowId}][discount_amount]"]`).val()) || 0;
             const lineTotal = parseFloat($(this).text()) || 0;
             
-            // Add to total discount and VAT
-            totalDiscountFromItems += itemDiscountAmount;
-            totalVatFromItems += itemVatAmount;
-            
             if (itemVatType === 'vat_inclusive' && itemVatRate > 0) {
-                // VAT is already included in line total, so add net amount
-                subtotal += lineTotal - itemVatAmount;
+                // Extract VAT from inclusive amount
+                const vatFactor = itemVatRate / 100;
+                const vatAmount = lineTotal * vatFactor / (1 + vatFactor);
+                totalVatFromItems += vatAmount;
+                subtotal += lineTotal - vatAmount; // Add net amount
             } else if (itemVatType === 'vat_exclusive' && itemVatRate > 0) {
-                // VAT is added to line total, so add net amount
-                subtotal += lineTotal - itemVatAmount;
+                // VAT is already added to line total
+                const netAmount = lineTotal / (1 + itemVatRate / 100);
+                const vatAmount = lineTotal - netAmount;
+                totalVatFromItems += vatAmount;
+                subtotal += netAmount;
             } else {
                 // No VAT
                 subtotal += lineTotal;
@@ -586,20 +523,16 @@ $(document).ready(function() {
         });
 
         const tax = parseFloat($('#tax_amount').val()) || 0;
-        const additionalDiscount = parseFloat($('#discount_amount').val()) || 0;
-        const totalDiscount = totalDiscountFromItems + additionalDiscount;
+        const discount = parseFloat($('#discount_amount').val()) || 0;
         
-        const total = subtotal + tax + totalVatFromItems - additionalDiscount;
+        const total = subtotal + tax + totalVatFromItems - discount;
 
         $('#subtotal').text(`${subtotal.toFixed(2)}`);
+        $('#subtotal-input').val(subtotal.toFixed(2));
         $('#vat-amount').text(`${totalVatFromItems.toFixed(2)}`);
+        $('#vat-amount-input').val(totalVatFromItems.toFixed(2));
         $('#vat-rate-display').text('Mixed');
         $('#total-amount').text(`${total.toFixed(2)}`);
-        
-        // Update hidden input fields for form submission
-        $('#subtotal-input').val(subtotal.toFixed(2));
-        $('#vat-amount-input').val(totalVatFromItems.toFixed(2));
-        $('#discount-amount-input').val(totalDiscount.toFixed(2));
         $('#total-amount-input').val(total.toFixed(2));
     }
 
@@ -607,42 +540,22 @@ $(document).ready(function() {
         $('#modal_item_id').val('').trigger('change');
         $('#modal_quantity').val(1);
         $('#modal_unit_price').val(0);
-        $('#modal_discount_type').val('fixed');
-        $('#modal_discount_value').val(0);
         $('#modal_description').val('');
         $('#modal_item_vat_type').val('no_vat');
         $('#modal_item_vat_rate').val(18);
         $('#modal_item_total_preview').text('0.00');
-        $('#modal_discount_preview').text('0.00');
-        updateDiscountInputLabel();
     }
 
-    function updateDiscountInputLabel() {
-        const discountType = $('#modal_discount_type').val();
-        const unit = discountType === 'percent' ? '%' : 'Amount';
-        $('#discount-unit').text(unit);
-        const maxAttr = discountType === 'percent' ? 100 : null;
-        $('#modal_discount_value').attr('max', maxAttr);
-    }
+
 
     function calculateModalItemTotal() {
         const quantity = parseFloat($('#modal_quantity').val()) || 0;
         const unitPrice = parseFloat($('#modal_unit_price').val()) || 0;
-        const discountType = $('#modal_discount_type').val();
-        const discountValue = parseFloat($('#modal_discount_value').val()) || 0;
         const vatType = $('#modal_item_vat_type').val();
         const vatRate = parseFloat($('#modal_item_vat_rate').val()) || 0;
         
         const baseAmount = quantity * unitPrice;
-        let discountAmount = 0;
-        
-        if (discountType === 'percent') {
-            discountAmount = baseAmount * (discountValue / 100);
-        } else {
-            discountAmount = discountValue;
-        }
-        
-        let lineTotal = baseAmount - discountAmount;
+        let lineTotal = baseAmount;
         
         if (vatType === 'vat_inclusive' && vatRate > 0) {
             // VAT is included, no additional calculation needed for display
@@ -651,7 +564,6 @@ $(document).ready(function() {
         }
         
         $('#modal_item_total_preview').text(lineTotal.toFixed(2));
-        $('#modal_discount_preview').text(discountAmount.toFixed(2));
     }
 
     function formatItemOption(item) {

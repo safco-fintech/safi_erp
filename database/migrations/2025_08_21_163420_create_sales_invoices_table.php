@@ -35,7 +35,13 @@ return new class extends Migration
             $table->enum('vat_type', ['inclusive', 'exclusive'])->default('inclusive');
             $table->decimal('withholding_tax_amount', 15, 2)->default(0);
             $table->decimal('withholding_tax_rate', 5, 2)->default(0);
-            
+            $table->boolean('early_payment_discount_enabled')->default(false);
+            $table->enum('early_payment_discount_type', ['percentage', 'fixed'])->default('percentage');
+            $table->decimal('early_payment_discount_rate', 10, 2)->default(0);
+            $table->integer('early_payment_days')->default(0);
+            $table->boolean('late_payment_fees_enabled')->default(false);
+            $table->enum('late_payment_fees_type', ['monthly', 'one_time'])->default('monthly');
+            $table->decimal('late_payment_fees_rate', 10, 2)->default(0);
             // Notes and terms
             $table->text('notes')->nullable();
             $table->text('terms_conditions')->nullable();

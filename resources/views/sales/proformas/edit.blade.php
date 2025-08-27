@@ -205,8 +205,8 @@
 					<select class="form-select select2-modal" id="modal_item_id">
 						<option value="">Choose an item...</option>
 						@foreach($inventoryItems as $item)
-							<option value="{{ $item->id }}" data-name="{{ $item->name }}" data-code="{{ $item->code }}" data-price="{{ $item->selling_price }}" data-stock="{{ $item->current_stock }}">
-								{{ $item->name }} ({{ $item->code }}) - Stock: {{ $item->current_stock }}
+							<option value="{{ $item->id }}" data-name="{{ $item->name }}" data-code="{{ $item->code }}" data-price="{{ $item->unit_price }}" data-stock="{{ $item->current_stock }}">
+								{{ $item->name }} ({{ $item->code }}) - Price: {{ number_format($item->unit_price, 2) }} - Stock: {{ $item->current_stock }}
 							</option>
 						@endforeach
                                 </select>

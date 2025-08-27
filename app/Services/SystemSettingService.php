@@ -115,12 +115,8 @@ class SystemSettingService
     public static function getMicrofinanceConfig()
     {
         return [
-            'loan_interest_rate_default' => self::get('loan_interest_rate_default', 12.5),
-            'loan_processing_fee' => self::get('loan_processing_fee', 2.0),
-            'savings_interest_rate' => self::get('savings_interest_rate', 5.0),
-            'minimum_savings_balance' => self::get('minimum_savings_balance', 100),
-            'late_payment_penalty' => self::get('late_payment_penalty', 5.0),
-            'grace_period_days' => self::get('grace_period_days', 7),
+            'default_interest_rate' => self::get('default_interest_rate', 12.5),
+            'processing_fee' => self::get('processing_fee', 2.0),
         ];
     }
 

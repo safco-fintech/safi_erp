@@ -17,7 +17,7 @@ return new class extends Migration
             $table->foreignId('user_id')->constrained('users')->onDelete('cascade');
             $table->foreignId('bank_account_id')->nullable()->constrained('bank_accounts')->onDelete('set null');
             $table->string('reference')->unique();
-            $table->string('reference_type')->nullable(); // loan_repayment, sales_payment, etc.
+            $table->string('reference_type')->nullable(); // sales_payment, etc.
             $table->string('reference_number')->nullable();
             $table->decimal('amount', 15, 2);
             $table->date('date');

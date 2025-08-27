@@ -5,6 +5,7 @@ namespace App\Models\Inventory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use App\Models\User;
+
 use Vinkla\Hashids\Facades\Hashids;
 
 class Movement extends Model
@@ -14,22 +15,28 @@ class Movement extends Model
     protected $table = 'inventory_movements';
 
     protected $fillable = [
+        'branch_id',
         'item_id',
         'user_id',
         'movement_type',
         'quantity',
+        'unit_price',
         'unit_cost',
         'total_cost',
         'balance_before',
         'balance_after',
-        'reference',
         'reason',
+        'reference_number',
+        'reference_type',
+        'reference_id',
+        'reference',
         'notes',
         'movement_date',
     ];
 
     protected $casts = [
         'quantity' => 'decimal:2',
+        'unit_price' => 'decimal:2',
         'unit_cost' => 'decimal:2',
         'total_cost' => 'decimal:2',
         'balance_before' => 'decimal:2',
@@ -143,9 +150,9 @@ class Movement extends Model
     {
         // If field is hash_id, decode the hash ID
         if ($field === 'hash_id' || $field === null) {
-            $id = HashIdHelper::decode($value);
-            if ($id !== null) {
-                return $this->findOrFail($id);
+            $decoded = Hashids::decode($value);
+            if (!empty($decoded)) {
+                return $this->findOrFail($decoded[0]);
             }
         }
         
@@ -158,7 +165,7 @@ class Movement extends Model
      */
     public function getHashIdAttribute()
     {
-        return HashIdHelper::encode($this->id);
+        return Hashids::encode($this->id);
     }
 
     /**
@@ -166,6 +173,6 @@ class Movement extends Model
      */
     public function getRouteKey()
     {
-        return HashIdHelper::encode($this->id);
+        return Hashids::encode($this->id);
     }
 }

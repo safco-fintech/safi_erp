@@ -1,6 +1,6 @@
 @extends('layouts.main')
 
-@section('title', 'Sales Order Details - ' . $order->order_number)
+@section('title', 'Order Details - ' . $order->order_number)
 
 @section('content')
 <div class="page-wrapper">
@@ -8,11 +8,10 @@
         <x-breadcrumbs-with-icons :links="[
             ['label' => 'Dashboard', 'url' => route('dashboard'), 'icon' => 'bx bx-home'],
             ['label' => 'Sales', 'url' => route('sales.index'), 'icon' => 'bx bx-shopping-bag'],
-            ['label' => 'Sales Orders', 'url' => route('sales.orders.index'), 'icon' => 'bx bx-cart'],
+            ['label' => 'Orders', 'url' => route('sales.orders.index'), 'icon' => 'bx bx-shopping-cart'],
             ['label' => $order->order_number, 'url' => '#', 'icon' => 'bx bx-show']
         ]" />
-        
-        <h6 class="mb-0 text-uppercase">SALES ORDER DETAILS</h6>
+        <h6 class="mb-0 text-uppercase">ORDER DETAILS</h6>
         <hr />
 
         @if(session('success'))
@@ -42,7 +41,9 @@
                                 <p class="text-muted mb-0">Created on {{ $order->created_at->format('M d, Y \a\t h:i A') }}</p>
                             </div>
                             <div class="text-end">
-                                {!! $order->status_badge !!}
+                                <span class="badge bg-{{ $order->status === 'draft' ? 'secondary' : ($order->status === 'pending_approval' ? 'warning' : ($order->status === 'approved' ? 'success' : ($order->status === 'in_production' ? 'info' : ($order->status === 'ready_for_delivery' ? 'primary' : 'danger')))) }} fs-6">
+                                    {{ strtoupper(str_replace('_', ' ', $order->status)) }}
+                                </span>
                             </div>
                         </div>
 
@@ -59,8 +60,9 @@
                                 <h6 class="text-primary mb-3">Order Information</h6>
                                 <p><strong>Order Date:</strong> {{ $order->order_date->format('M d, Y') }}</p>
                                 <p><strong>Expected Delivery:</strong> {{ $order->expected_delivery_date->format('M d, Y') }}</p>
-                                <p><strong>Payment Terms:</strong> {{ $order->payment_terms_text }}</p>
+                                <p><strong>Payment Terms:</strong> {{ $order->payment_terms ?? 'N/A' }}</p>
                                 <p><strong>Created By:</strong> {{ $order->createdBy->name ?? 'N/A' }}</p>
+                                <p><strong>Branch:</strong> {{ $order->branch->name ?? 'N/A' }}</p>
                             </div>
                         </div>
                     </div>
@@ -79,6 +81,9 @@
                                 <button type="button" class="btn btn-info" onclick="updateStatus('pending_approval')">
                                     <i class="bx bx-send me-1"></i> Submit for Approval
                                 </button>
+                                <button type="button" class="btn btn-danger" onclick="deleteOrder()">
+                                    <i class="bx bx-trash me-1"></i> Delete Order
+                                </button>
                             @endif
 
                             @if($order->status === 'pending_approval')
@@ -91,20 +96,32 @@
                             @endif
 
                             @if($order->status === 'approved')
-                                <button type="button" class="btn btn-primary" onclick="convertToInvoice()">
-                                    <i class="bx bx-receipt me-1"></i> Convert to Invoice
-                                </button>
-                                <button type="button" class="btn btn-info" onclick="convertToDelivery()">
-                                    <i class="bx bx-package me-1"></i> Convert to Delivery
-                                </button>
+                                @php
+                                    $existingInvoice = \App\Models\Sales\SalesInvoice::where('sales_order_id', $order->id)->first();
+                                @endphp
+                                @if(!$existingInvoice)
+                                    <button type="button" class="btn btn-primary" onclick="convertToInvoice()">
+                                        <i class="bx bx-receipt me-1"></i> Convert to Invoice
+                                    </button>
+                                @else
+                                    <a href="{{ route('sales.invoices.show', $existingInvoice->encoded_id) }}" class="btn btn-primary">
+                                        <i class="bx bx-receipt me-1"></i> View Invoice
+                                    </a>
+                                @endif
+                                @php
+                                    $existingDelivery = \App\Models\Sales\Delivery::where('sales_order_id', $order->id)->first();
+                                @endphp
+                                @if(!$existingDelivery)
+                                    <button type="button" class="btn btn-info" onclick="convertToDelivery()">
+                                        <i class="bx bx-package me-1"></i> Convert to Delivery
+                                    </button>
+                                @else
+                                    <a href="{{ route('sales.deliveries.show', $existingDelivery->encoded_id) }}" class="btn btn-info">
+                                        <i class="bx bx-package me-1"></i> View Delivery
+                                    </a>
+                                @endif
                                 <button type="button" class="btn btn-success" onclick="convertToCash()">
                                     <i class="bx bx-money me-1"></i> Convert to Cash
-                                </button>
-                            @endif
-
-                            @if($order->status === 'draft')
-                                <button type="button" class="btn btn-danger" onclick="deleteOrder()">
-                                    <i class="bx bx-trash me-1"></i> Move to Trash
                                 </button>
                             @endif
 
@@ -112,35 +129,6 @@
                                 <i class="bx bx-arrow-back me-1"></i> Back to List
                             </a>
                         </div>
-                    </div>
-                </div>
-
-                <!-- Credit & Inventory Status -->
-                <div class="card mt-3">
-                    <div class="card-body">
-                        <h6 class="text-primary mb-3">Validation Status</h6>
-                        <div class="mb-2">
-                            <strong>Credit Check:</strong> 
-                            @if($order->credit_check_passed)
-                                <span class="badge bg-success">Passed</span>
-                            @else
-                                <span class="badge bg-danger">Failed</span>
-                            @endif
-                        </div>
-                        <div class="mb-2">
-                            <strong>Inventory Check:</strong> 
-                            @if($order->inventory_check_passed)
-                                <span class="badge bg-success">Available</span>
-                            @else
-                                <span class="badge bg-danger">Unavailable</span>
-                            @endif
-                        </div>
-                        @if($order->credit_check_notes)
-                            <small class="text-muted">{{ $order->credit_check_notes }}</small>
-                        @endif
-                        @if($order->inventory_check_notes)
-                            <small class="text-muted">{{ $order->inventory_check_notes }}</small>
-                        @endif
                     </div>
                 </div>
             </div>
@@ -187,7 +175,7 @@
                                             N/A
                                         @endif
                                     </td>
-                                    <td class="text-end"><strong>TZS {{ number_format($item->line_total, 2) }}</strong></td>
+                                    <td class="text-end"><strong>TZS {{ number_format($item->total, 2) }}</strong></td>
                                 </tr>
                             @endforeach
                         </tbody>
@@ -221,35 +209,28 @@
             <div class="col-lg-4">
                 <div class="card">
                     <div class="card-body">
-                        <h6 class="text-primary mb-3">Order Summary</h6>
-                        <table class="table table-borderless">
-                            <tr>
-                                <td><strong>Subtotal:</strong></td>
-                                <td class="text-end">TZS {{ number_format($order->subtotal, 2) }}</td>
-                            </tr>
-                            @if($order->vat_amount > 0)
-                                <tr>
-                                    <td><strong>VAT Amount:</strong></td>
-                                    <td class="text-end">TZS {{ number_format($order->vat_amount, 2) }}</td>
-                                </tr>
-                            @endif
-                            @if($order->tax_amount > 0)
-                                <tr>
-                                    <td><strong>Additional Tax:</strong></td>
-                                    <td class="text-end">TZS {{ number_format($order->tax_amount, 2) }}</td>
-                                </tr>
-                            @endif
-                            @if($order->discount_amount > 0)
-                                <tr>
-                                    <td><strong>Discount:</strong></td>
-                                    <td class="text-end">TZS {{ number_format($order->discount_amount, 2) }}</td>
-                                </tr>
-                            @endif
-                            <tr class="border-top">
-                                <td><strong>Total Amount:</strong></td>
-                                <td class="text-end"><strong>TZS {{ number_format($order->total_amount, 2) }}</strong></td>
-                            </tr>
-                        </table>
+                        <h6 class="text-primary mb-3">Summary</h6>
+                        <div class="d-flex justify-content-between mb-2">
+                            <span>Subtotal:</span>
+                            <span>TZS {{ number_format($order->subtotal, 2) }}</span>
+                        </div>
+                        @if($order->discount_amount > 0)
+                            <div class="d-flex justify-content-between mb-2">
+                                <span>Discount:</span>
+                                <span class="text-danger">-TZS {{ number_format($order->discount_amount, 2) }}</span>
+                            </div>
+                        @endif
+                        @if($order->vat_amount > 0)
+                            <div class="d-flex justify-content-between mb-2">
+                                <span>VAT ({{ $order->vat_rate }}%):</span>
+                                <span>TZS {{ number_format($order->vat_amount, 2) }}</span>
+                            </div>
+                        @endif
+                        <hr>
+                        <div class="d-flex justify-content-between">
+                            <strong>Total Amount:</strong>
+                            <strong class="text-primary fs-5">TZS {{ number_format($order->total_amount, 2) }}</strong>
+                        </div>
                     </div>
                 </div>
             </div>
@@ -261,242 +242,181 @@
 @push('scripts')
 <script>
 function updateStatus(status) {
-    try {
-        const statusText = status.replace('_', ' ').toUpperCase();
-        let title, text, icon;
-        
-        if (status === 'pending_approval') {
-            title = 'Submit for Approval?';
-            text = 'Are you sure you want to mark this order as PENDING APPROVAL? This will send it for review.';
-            icon = 'question';
-        } else if (status === 'approved') {
-            title = 'Approve Order?';
-            text = 'Are you sure you want to approve this order? This will allow it to be converted to invoice or delivery.';
-            icon = 'success';
-        } else if (status === 'rejected') {
-            title = 'Reject Order?';
-            text = 'Are you sure you want to reject this order? This action cannot be undone.';
-            icon = 'warning';
-        } else {
-            title = 'Are you sure?';
-            text = `Mark order as ${statusText}?`;
-            icon = 'question';
-        }
-        
-        Swal.fire({
-            title: title,
-            text: text,
-            icon: icon,
-            showCancelButton: true,
-            confirmButtonText: 'Yes, proceed',
-            cancelButtonText: 'Cancel'
-        }).then((result) => {
-            if (!result.isConfirmed) return;
-            
-            $.ajax({
-                url: '{{ route("sales.orders.update-status", Hashids::encode($order->id)) }}',
-                type: 'PATCH',
-                data: {
-                    _token: '{{ csrf_token() }}',
-                    status: status
-                },
-                success: function(response) {
-                    if (response.success) {
-                        Swal.fire('Updated', 'Order status updated successfully', 'success').then(() => {
-                            location.reload();
-                        });
-                    } else {
-                        Swal.fire('Error', response.message || 'Failed to update order status', 'error');
-                    }
-                },
-                error: function(xhr) {
-                    console.error('AJAX Error:', xhr);
-                    Swal.fire('Error', 'Error updating order status. Please try again.', 'error');
+    Swal.fire({
+        title: 'Are you sure?',
+        text: 'Mark order as ' + status.toUpperCase() + '?',
+        icon: 'question',
+        showCancelButton: true,
+        confirmButtonText: 'Yes, proceed'
+    }).then((result)=>{
+        if(!result.isConfirmed) return;
+        $.ajax({
+            url: '{{ route("sales.orders.update-status", Hashids::encode($order->id)) }}',
+            type: 'PATCH',
+            data: { status: status, _token: '{{ csrf_token() }}' },
+            success: function(response) {
+                if (response.success) {
+                    Swal.fire('Updated','Status updated successfully','success').then(()=>location.reload());
+                } else {
+                    Swal.fire('Error', response.message || 'Failed to update status', 'error');
                 }
-            });
+            },
+            error: function() { Swal.fire('Error', 'Error updating status. Please try again.', 'error'); }
         });
-    } catch (error) {
-        console.error('JavaScript Error:', error);
-        Swal.fire('Error', 'An unexpected error occurred. Please try again.', 'error');
-    }
+    });
 }
 
 function deleteOrder() {
-    try {
-        Swal.fire({
-            title: 'Move to Trash?',
-            text: 'Are you sure you want to move this order to trash? You can restore it later.',
-            icon: 'warning',
-            showCancelButton: true,
-            confirmButtonColor: '#d33',
-            cancelButtonColor: '#3085d6',
-            confirmButtonText: 'Yes, move to trash!',
-            cancelButtonText: 'Cancel'
-        }).then((result) => {
-            if (!result.isConfirmed) return;
-            
-            $.ajax({
-                url: '{{ route("sales.orders.destroy", Hashids::encode($order->id)) }}',
-                type: 'DELETE',
-                data: {
-                    _token: '{{ csrf_token() }}'
-                },
-                success: function(response) {
-                    if (response.success) {
-                        Swal.fire({
-                            title: 'Moved to Trash!',
-                            text: 'Order has been moved to trash successfully.',
-                            icon: 'success',
-                            showCancelButton: true,
-                            confirmButtonText: 'Go to Orders',
-                            cancelButtonText: 'Stay Here'
-                        }).then((result) => {
-                            if (result.isConfirmed) {
-                                window.location.href = '{{ route("sales.orders.index") }}';
-                            }
-                        });
-                    } else {
-                        Swal.fire('Error', response.message || 'Failed to move order to trash', 'error');
-                    }
-                },
-                error: function(xhr) {
-                    console.error('AJAX Error:', xhr);
-                    Swal.fire('Error', 'Error moving order to trash. Please try again.', 'error');
+    Swal.fire({
+        title: 'Delete Order?',
+        text: 'This will soft-delete {{ $order->order_number }}. You can restore later if needed.',
+        icon: 'warning',
+        showCancelButton: true,
+        confirmButtonText: 'Yes, delete'
+    }).then((result)=>{
+        if(!result.isConfirmed) return;
+        $.ajax({
+            url: '{{ route("sales.orders.destroy", Hashids::encode($order->id)) }}',
+            type: 'DELETE',
+            data: { _token: '{{ csrf_token() }}' },
+            success: function(response) {
+                if (response.success) {
+                    Swal.fire('Deleted','Order deleted successfully','success').then(()=>{ window.location.href = '{{ route("sales.orders.index") }}'; });
+                } else {
+                    Swal.fire('Error', response.message || 'Failed to delete', 'error');
                 }
-            });
+            },
+            error: function() { Swal.fire('Error', 'Error deleting order. Please try again.', 'error'); }
         });
-    } catch (error) {
-        console.error('JavaScript Error:', error);
-        Swal.fire('Error', 'An unexpected error occurred. Please try again.', 'error');
-    }
+    });
 }
 
 function convertToInvoice() {
     Swal.fire({
         title: 'Convert to Invoice',
-        text: 'Are you sure you want to convert this order to a sales invoice? This will create a new invoice from this order.',
+        text: 'Are you sure you want to convert this order to an invoice?',
         icon: 'question',
         showCancelButton: true,
         confirmButtonText: 'Yes, convert it!',
         cancelButtonText: 'Cancel'
     }).then((result) => {
-        if (result.isConfirmed) {
-            $.ajax({
-                url: '{{ route("sales.orders.convert-to-invoice", Hashids::encode($order->id)) }}',
-                type: 'POST',
-                data: {
-                    _token: '{{ csrf_token() }}'
-                },
-                success: function(response) {
-                    if (response.success) {
-                        Swal.fire({
-                            title: 'Converted Successfully!',
-                            text: 'Order has been converted to invoice successfully.',
-                            icon: 'success',
-                            showCancelButton: true,
-                            confirmButtonText: 'View Invoice',
-                            cancelButtonText: 'Stay Here'
-                        }).then((result) => {
-                            if (result.isConfirmed && response.invoice_url) {
-                                window.open(response.invoice_url, '_blank');
-                            }
-                        });
-                    } else {
-                        Swal.fire('Error', response.message || 'Failed to convert order to invoice', 'error');
-                    }
-                },
-                error: function(xhr) {
-                    console.error('AJAX Error:', xhr);
-                    Swal.fire('Error', 'Error converting order to invoice. Please try again.', 'error');
+        if (!result.isConfirmed) return;
+        
+        $.ajax({
+            url: '{{ route("sales.orders.convert-to-invoice", Hashids::encode($order->id)) }}',
+            type: 'POST',
+            data: {
+                _token: '{{ csrf_token() }}'
+            },
+            success: function(response) {
+                if (response.success) {
+                    Swal.fire({
+                        title: 'Converted Successfully!',
+                        text: 'Order has been converted to invoice successfully.',
+                        icon: 'success',
+                        showCancelButton: true,
+                        confirmButtonText: 'View Invoice',
+                        cancelButtonText: 'Stay Here'
+                    }).then((result) => {
+                        if (result.isConfirmed && response.invoice_url) {
+                            window.open(response.invoice_url, '_blank');
+                        }
+                    });
+                } else {
+                    Swal.fire('Error', response.message || 'Failed to convert order to invoice', 'error');
                 }
-            });
-        }
+            },
+            error: function(xhr) {
+                console.error('AJAX Error:', xhr);
+                Swal.fire('Error', 'Error converting order to invoice. Please try again.', 'error');
+            }
+        });
     });
 }
 
 function convertToDelivery() {
     Swal.fire({
         title: 'Convert to Delivery',
-        text: 'Are you sure you want to convert this order to a delivery note? This will create a new delivery from this order.',
+        text: 'Are you sure you want to convert this order to a delivery note?',
         icon: 'question',
         showCancelButton: true,
         confirmButtonText: 'Yes, convert it!',
         cancelButtonText: 'Cancel'
     }).then((result) => {
-        if (result.isConfirmed) {
-            $.ajax({
-                url: '{{ route("sales.orders.convert-to-delivery", Hashids::encode($order->id)) }}',
-                type: 'POST',
-                data: {
-                    _token: '{{ csrf_token() }}'
-                },
-                success: function(response) {
-                    if (response.success) {
-                        Swal.fire({
-                            title: 'Converted Successfully!',
-                            text: 'Order has been converted to delivery successfully.',
-                            icon: 'success',
-                            showCancelButton: true,
-                            confirmButtonText: 'View Delivery',
-                            cancelButtonText: 'Stay Here'
-                        }).then((result) => {
-                            if (result.isConfirmed && response.delivery_url) {
-                                window.open(response.delivery_url, '_blank');
-                            }
-                        });
-                    } else {
-                        Swal.fire('Error', response.message || 'Failed to convert order to delivery', 'error');
-                    }
-                },
-                error: function(xhr) {
-                    console.error('AJAX Error:', xhr);
-                    Swal.fire('Error', 'Error converting order to delivery. Please try again.', 'error');
+        if (!result.isConfirmed) return;
+        
+        $.ajax({
+            url: '{{ route("sales.orders.convert-to-delivery", Hashids::encode($order->id)) }}',
+            type: 'POST',
+            data: {
+                _token: '{{ csrf_token() }}'
+            },
+            success: function(response) {
+                if (response.success) {
+                    Swal.fire({
+                        title: 'Converted Successfully!',
+                        text: 'Order has been converted to delivery successfully.',
+                        icon: 'success',
+                        showCancelButton: true,
+                        confirmButtonText: 'View Delivery',
+                        cancelButtonText: 'Stay Here'
+                    }).then((result) => {
+                        if (result.isConfirmed && response.delivery_url) {
+                            window.open(response.delivery_url, '_blank');
+                        }
+                    });
+                } else {
+                    Swal.fire('Error', response.message || 'Failed to convert order to delivery', 'error');
                 }
-            });
-        }
+            },
+            error: function(xhr) {
+                console.error('AJAX Error:', xhr);
+                Swal.fire('Error', 'Error converting order to delivery. Please try again.', 'error');
+            }
+        });
     });
 }
 
 function convertToCash() {
     Swal.fire({
         title: 'Convert to Cash Sale',
-        text: 'Are you sure you want to convert this order to a cash sale? This will create a cash transaction.',
+        text: 'Are you sure you want to convert this order to a cash sale?',
         icon: 'question',
         showCancelButton: true,
         confirmButtonText: 'Yes, convert it!',
         cancelButtonText: 'Cancel'
     }).then((result) => {
-        if (result.isConfirmed) {
-            $.ajax({
-                url: '{{ route("sales.orders.convert-to-cash", Hashids::encode($order->id)) }}',
-                type: 'POST',
-                data: {
-                    _token: '{{ csrf_token() }}'
-                },
-                success: function(response) {
-                    if (response.success) {
-                        Swal.fire({
-                            title: 'Converted Successfully!',
-                            text: 'Order has been converted to cash sale successfully.',
-                            icon: 'success',
-                            showCancelButton: true,
-                            confirmButtonText: 'View Cash Sale',
-                            cancelButtonText: 'Stay Here'
-                        }).then((result) => {
-                            if (result.isConfirmed && response.cash_sale_url) {
-                                window.open(response.cash_sale_url, '_blank');
-                            }
-                        });
-                    } else {
-                        Swal.fire('Error', response.message || 'Failed to convert order to cash sale', 'error');
-                    }
-                },
-                error: function(xhr) {
-                    console.error('AJAX Error:', xhr);
-                    Swal.fire('Error', 'Error converting order to cash sale. Please try again.', 'error');
+        if (!result.isConfirmed) return;
+        
+        $.ajax({
+            url: '{{ route("sales.orders.convert-to-cash", Hashids::encode($order->id)) }}',
+            type: 'POST',
+            data: {
+                _token: '{{ csrf_token() }}'
+            },
+            success: function(response) {
+                if (response.success) {
+                    Swal.fire({
+                        title: 'Converted Successfully!',
+                        text: 'Order has been converted to cash sale successfully.',
+                        icon: 'success',
+                        showCancelButton: true,
+                        confirmButtonText: 'View Transaction',
+                        cancelButtonText: 'Stay Here'
+                    }).then((result) => {
+                        if (result.isConfirmed && response.transaction_url) {
+                            window.open(response.transaction_url, '_blank');
+                        }
+                    });
+                } else {
+                    Swal.fire('Error', response.message || 'Failed to convert order to cash sale', 'error');
                 }
-            });
-        }
+            },
+            error: function(xhr) {
+                console.error('AJAX Error:', xhr);
+                Swal.fire('Error', 'Error converting order to cash sale. Please try again.', 'error');
+            }
+        });
     });
 }
 </script>

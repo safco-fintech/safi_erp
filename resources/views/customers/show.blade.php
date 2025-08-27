@@ -184,9 +184,10 @@
 
         <div class="row">
 
-            <!-- Profile Card -->
+            <!-- Profile and Company Information - Left Side -->
             <div class="col-xl-4">
-                <div class="card">
+                <!-- Profile Card -->
+                <div class="card mb-4">
                     <div class="card-body">
                         <div class="text-center">
                             <div class="avatar-lg mx-auto mb-4">
@@ -271,11 +272,9 @@
 
                     </div>
                 </div>
-            </div>
 
-            <!-- Company Information -->
-            @if($customer->company_name || $customer->company_registration_number || $customer->tin_number || $customer->vat_number)
-            <div class="col-xl-4">
+                <!-- Company Information -->
+                @if($customer->company_name || $customer->company_registration_number || $customer->tin_number || $customer->vat_number)
                 <div class="card">
                     <div class="card-body">
                         <h5 class="card-title mb-4">Company Information</h5>
@@ -314,12 +313,13 @@
                         </div>
                     </div>
                 </div>
+                @endif
             </div>
-            @endif
 
-            <!-- Profile Details -->
+            <!-- Cash Deposits and Unpaid Invoices - Right Side -->
             <div class="col-xl-8">
-                <div class="card">
+                <!-- Cash Deposits Card -->
+                <div class="card mb-4">
                     <div class="card-body">
                         <div class="d-flex justify-content-between align-items-center mb-4">
                             <h5 class="card-title mb-0">Cash Deposits</h5>
@@ -355,39 +355,34 @@
                             </table>
                         </div>
                     </div>
-
-
                 </div>
 
-                <!---- unpaid invoices card --->
+                <!-- Customer Unpaid Invoices Card -->
+                <div class="card">
+                    <div class="card-body">
+                        <div class="d-flex justify-content-between align-items-center mb-3">
+                            <h5 class="font-size-16 text-truncate mb-0">Customer Unpaid Invoices</h5>
+                            <a href="{{ route('sales.invoices.create', ['customer_id' => Hashids::encode($customer->id)]) }}" class="btn btn-sm btn-primary">
+                                <i class="bx bx-plus"></i> Create New Invoice
+                            </a>
+                        </div>
 
-                <div class="col-xl-12">
-                    <div class="card">
-                        <div class="card-body">
-                            <div class="d-flex justify-content-between align-items-center mb-3">
-                                <h5 class="font-size-16 text-truncate mb-0">Customer Unpaid Invoices</h5>
-                                <a href="{{ route('sales.invoices.create', ['customer_id' => Hashids::encode($customer->id)]) }}" class="btn btn-sm btn-primary">
-                                    <i class="bx bx-plus"></i> Create New Invoice
-                                </a>
-                            </div>
-
-                            <div class="table-responsive">
-                                <table class="table table-bordered table-striped" id="unpaidInvoicesTable">
-                                    <thead class="thead-light">
-                                        <tr>
-                                            <th>#</th>
-                                            <th>Invoice No</th>
-                                            <th>Date</th>
-                                            <th>Total Amount</th>
-                                            <th>Balance Due</th>
-                                            <th>Status</th>
-                                            <th>Actions</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody>
-                                    </tbody>
-                                </table>
-                            </div>
+                        <div class="table-responsive">
+                            <table class="table table-bordered table-striped" id="unpaidInvoicesTable">
+                                <thead class="thead-light">
+                                    <tr>
+                                        <th>#</th>
+                                        <th>Invoice No</th>
+                                        <th>Date</th>
+                                        <th>Total Amount</th>
+                                        <th>Balance Due</th>
+                                        <th>Status</th>
+                                        <th>Actions</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                </tbody>
+                            </table>
                         </div>
                     </div>
                 </div>

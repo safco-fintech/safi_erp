@@ -238,14 +238,6 @@ return [
     'edit_system_config' => 'Hariri Usanidi wa Mfumo',
     'manage_system_config' => 'Dhibiti Usanidi wa Mfumo',
 
-    // Microfinance
-    'loan_interest_rate_default' => 'Kiwango cha Riba cha Mikopo cha Chaguo-msingi (%)',
-    'loan_processing_fee' => 'Ada ya Usindikaji wa Mikopo (%)',
-    'savings_interest_rate' => 'Kiwango cha Riba cha Akiba (%)',
-    'minimum_savings_balance' => 'Salio la Chini la Akiba',
-    'late_payment_penalty' => 'Adhabu ya Malipo ya Kuchelewa (%)',
-    'grace_period_days' => 'Kipindi cha Neema (siku)',
-
     // AI Assistant
     'ai_chat' => 'Mazungumzo ya AI',
     'send_message' => 'Tuma Ujumbe',

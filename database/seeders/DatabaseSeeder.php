@@ -25,14 +25,13 @@ class DatabaseSeeder extends Seeder
       MenuSeeder::class,
       AccountClassSeeder::class,
       AccountGroupSeeder::class,
+      ChartAccountSeeder::class,
       CashFlowCategorySeeder::class,
       EquityCategorySeeder::class,
-      RegionsTableSeeder::class,
-      DistrictsTableSeeder::class,
       SupplierSeeder::class,
-      FeeSeeder::class,
-      FiletypeSeeder::class,
-      PermissionGroupSeeder::class,
+      InventorySettingsSeeder::class,
+      BankAccountSeeder::class,
+      TestInventoryDataSeeder::class,
     ]);
   }
 }

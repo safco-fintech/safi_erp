@@ -7,10 +7,10 @@ use App\Models\CashDepositAccount;
 use App\Models\Customer;
 use App\Models\Branch;
 use App\Models\Company;
-use App\Models\Region;
-use App\Models\District;
+
+
 use App\Models\User;
-use App\Models\Filetype;
+
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 use Spatie\Permission\Models\Role;
@@ -82,14 +82,12 @@ class CustomerController extends Controller
     // Show form to create a new customer
     public function create()
     {
-        $filetypes = Filetype::orderBy('name')->get();
         $branches = Branch::all();
         $companies = Company::all();
         $registrars = User::all();
-        $regions = Region::all();
         $collateralTypes = CashDepositAccount::where('is_active', 1)->get();
 
-        return view('customers.create', compact('branches', 'companies', 'registrars', 'regions', 'filetypes', 'collateralTypes'));
+        return view('customers.create', compact('branches', 'companies', 'registrars', 'collateralTypes'));
     }
 
     // Store a new customer
@@ -101,28 +99,19 @@ class CustomerController extends Controller
             'description' => 'nullable|string|max:1000',
             'phone' => 'required|string|max:20',
             'email' => 'nullable|email|max:255',
-            'idType' => 'nullable|string|max:100',
-            'idNumber' => 'nullable|string|max:100',
-            'photo' => 'nullable|image|mimes:jpeg,png,jpg,gif|max:2048',
+            'status' => 'required|in:active,inactive,suspended',
             'credit_limit' => 'nullable|numeric|min:0',
             'company_name' => 'nullable|string|max:255',
             'company_registration_number' => 'nullable|string|max:100',
             'tin_number' => 'nullable|string|max:50',
             'vat_number' => 'nullable|string|max:50',
             'send_welcome_sms' => 'nullable|boolean',
-
-            // Dynamic filetypes + documents
-            'filetypes' => 'nullable|array',
-            'filetypes.*' => 'exists:filetypes,id',
-            'documents' => 'nullable|array',
-            'documents.*' => 'file|mimes:pdf,doc,docx,jpg,jpeg,png|max:5120',
         ];
 
         $validated = $request->validate($rules);
 
         // Prepare customer data
-        $data = $request->except(['customerNo', 'filetypes', 'documents']);
-        $data['category'] = $request->category;
+        $data = $request->except(['customerNo']);
         $password = 12345;
         $date = now()->toDateString();
 
@@ -130,45 +119,16 @@ class CustomerController extends Controller
         $data['password'] = Hash::make($password);
         $data['branch_id'] = auth()->user()->branch_id;
         $data['company_id'] = auth()->user()->company_id;
-        $data['registrar'] = auth()->id();
-        $data['dateRegistered'] = $date;
-        $data['status'] = 'active'; // Set default status
+        
+        $data['status'] = $request->status ?? 'active'; // Use status from request or default to active
 
-        // Upload photo
-        if ($request->hasFile('photo')) {
-            $data['photo'] = $request->file('photo')->store('photos', 'public');
-        }
 
-        // Upload document
-        if ($request->hasFile('document')) {
-            $data['document'] = $request->file('document')->store('documents', 'public');
-        }
 
         DB::beginTransaction();
         try {
             $customer = \App\Models\Customer::create($data);
 
-            // Save uploaded filetypes + documents
-            if ($request->has('filetypes') && $request->hasFile('documents')) {
-                $filetypes = $request->input('filetypes');
-                $documents = $request->file('documents');
-
-                foreach ($filetypes as $index => $filetypeId) {
-                    if (isset($documents[$index])) {
-                        $file = $documents[$index];
-                        $path = $file->store('documents', 'public');
-
-                        DB::table('customer_file_types')->insert([                                                                                                                  
-                            'customer_id' => $customer->id,
-                            'filetype_id' => $filetypeId,
-                            'document_path' => $path,
-                            'created_at' => now(),
-                            'updated_at' => now(),
-                        ]);
-                    }
-                }
-            }
-
+ 
             // Send welcome SMS if requested
             if ($request->has('send_welcome_sms') && $request->send_welcome_sms) {
                 try {
@@ -199,7 +159,6 @@ class CustomerController extends Controller
 
         $customer = Customer::with([
             'collaterals.type', 
-            'filetypes',
             'salesOrders',
             'salesProformas',
             'salesInvoices',
@@ -209,6 +168,14 @@ class CustomerController extends Controller
             'journals',
             'glTransactions'
         ])->findOrFail($id);
+
+        // If it's an AJAX request, return JSON
+        if (request()->ajax()) {
+            return response()->json([
+                'success' => true,
+                'customer' => $customer
+            ]);
+        }
 
         return view('customers.show', compact('customer'));
     }
@@ -246,6 +213,17 @@ class CustomerController extends Controller
             })
             ->rawColumns(['actions'])
             ->make(true);
+    }
+
+    // API endpoint to get customer's cash deposits
+    public function getCashDeposits($id)
+    {
+        $customer = Customer::with('collaterals.type')->findOrFail($id);
+        
+        return response()->json([
+            'success' => true,
+            'cash_deposits' => $customer->collaterals
+        ]);
     }
 
     // DataTable for customer unpaid invoices
@@ -304,9 +282,7 @@ class CustomerController extends Controller
         $branches = Branch::all();
         $companies = Company::all();
         $registrars = User::all();
-        $regions = Region::all();
-        $filetypes = Filetype::orderBy('name')->get();
-        return view('customers.edit', compact('branches', 'companies', 'registrars', 'regions', 'collateralTypes', 'customer', 'filetypes'));
+        return view('customers.edit', compact('branches', 'companies', 'registrars', 'collateralTypes', 'customer'));
     }
 
     // Update customer data
@@ -323,10 +299,7 @@ class CustomerController extends Controller
             'description' => 'nullable|string|max:1000',
             'phone' => 'required|string|max:20',
             'email' => 'nullable|email|max:255',
-            'idType' => 'nullable|string|max:100',
-            'idNumber' => 'nullable|string|max:100',
-            'photo' => 'nullable|image|mimes:jpeg,png,jpg,gif|max:2048',
-            'password' => 'nullable|min:6',
+            'status' => 'required|in:active,inactive,suspended',
             'has_cash_deposit' => 'nullable|boolean',
             'deposit_account_id' => 'nullable|exists:cash_deposit_accounts,id',
             'credit_limit' => 'nullable|numeric|min:0',
@@ -335,10 +308,6 @@ class CustomerController extends Controller
             'tin_number' => 'nullable|string|max:50',
             'vat_number' => 'nullable|string|max:50',
 
-            'filetypes' => 'nullable|array',
-            'filetypes.*' => 'exists:filetypes,id',
-            'documents' => 'nullable|array',
-            'documents.*' => 'file|mimes:pdf,doc,docx,jpg,jpeg,png|max:5120',
         ]);
 
         $data = $request->except(['customerNo', 'deposit_account_id']);
@@ -349,22 +318,7 @@ class CustomerController extends Controller
         $data['registrar'] = auth()->id();
         $data['has_cash_deposit'] = $request->has('has_cash_deposit') ? true : false; // Set boolean value
 
-        // Hash password only if provided
-        if (!empty($request->password)) {
-            $data['password'] = Hash::make($request->password);
-        } else {
-            unset($data['password']); // Don't overwrite with null
-        }
 
-        // Photo upload
-        if ($request->hasFile('photo')) {
-            $data['photo'] = $request->file('photo')->store('photos', 'public');
-        }
-
-        // Document upload
-        if ($request->hasFile('document')) {
-            $data['document'] = $request->file('document')->store('documents', 'public');
-        }
 
         DB::beginTransaction();
         try {
@@ -393,29 +347,6 @@ class CustomerController extends Controller
                 \App\Models\CashDeposit::where('customer_id', $customer->id)->delete();
             }
 
-            // Sync File Types and Uploaded Documents
-            if ($request->has('filetypes') && $request->hasFile('documents')) {
-                $filetypes = $request->filetypes;
-                $documents = $request->file('documents');
-
-                // Delete existing filetype entries to prevent duplicates
-                DB::table('customer_file_types')->where('customer_id', $customer->id)->delete();
-
-                foreach ($filetypes as $index => $filetypeId) {
-                    if (isset($documents[$index])) {
-                        $file = $documents[$index];
-                        $path = $file->store('documents', 'public');
-
-                        DB::table('customer_file_types')->insert([
-                            'customer_id' => $customer->id,
-                            'filetype_id' => $filetypeId,
-                            'document_path' => $path,
-                            'created_at' => now(),
-                            'updated_at' => now(),
-                        ]);
-                    }
-                }
-            }
 
             DB::commit();
             return redirect()->route('customers.show', $encodedId)->with('success', 'Customer updated successfully.');
@@ -466,7 +397,7 @@ class CustomerController extends Controller
             $header = array_shift($data); // Remove header row
 
             // Validate CSV structure
-            $requiredColumns = ['name', 'phone1', 'dob', 'sex'];
+            $requiredColumns = ['name', 'phone'];
             $missingColumns = array_diff($requiredColumns, array_map('strtolower', $header));
 
             if (!empty($missingColumns)) {
@@ -485,17 +416,9 @@ class CustomerController extends Controller
 
                     // Validate required fields
                     if (
-                        empty($rowData['name']) || empty($rowData['phone1']) || empty($rowData['dob']) ||
-                        empty($rowData['sex'])
+                        empty($rowData['name']) || empty($rowData['phone']) 
                     ) {
                         $errors[] = "Row " . ($rowIndex + 2) . ": Missing required fields";
-                        $errorCount++;
-                        continue;
-                    }
-
-                    // Validate sex
-                    if (!in_array(strtoupper($rowData['sex']), ['M', 'F'])) {
-                        $errors[] = "Row " . ($rowIndex + 2) . ": Sex must be M or F";
                         $errorCount++;
                         continue;
                     }
@@ -503,27 +426,14 @@ class CustomerController extends Controller
                     // Create customer data
                     $customerData = [
                         'name' => trim($rowData['name']),
-                        'phone1' => trim($rowData['phone1']),
-                        'phone2' => trim($rowData['phone2'] ?? ''),
-                        'dob' => $rowData['dob'],
-                        'sex' => strtoupper($rowData['sex']),
-                        'region_id' => $rowData['region_id'] ?? null,
-                        'district_id' => $rowData['district_id'] ?? null,
-                        'work' => trim($rowData['work'] ?? ''),
-                        'workAddress' => trim($rowData['workaddress'] ?? ''),
-                        'idType' => trim($rowData['idtype'] ?? ''),
-                        'idNumber' => trim($rowData['idnumber'] ?? ''),
-                        'relation' => trim($rowData['relation'] ?? ''),
+                        'phone' => trim($rowData['phone']),
                         'description' => trim($rowData['description'] ?? ''),
                         'customerNo' => 100000 + (Customer::max('id') ?? 0) + 1,
-                        'password' => Hash::make('12345'),
                         'branch_id' => auth()->user()->branch_id,
                         'company_id' => auth()->user()->company_id,
                         'registrar' => auth()->id(),
-                        'dateRegistered' => now()->toDateString(),
                         'has_cash_deposit' => $request->has('has_cash_deposit'),
                         'status' => 'active', // Set default status
-                        'category' => 'Borrower', // Always assign Borrower in bulk upload
                     ];
 
                     $customer = Customer::create($customerData);
@@ -580,15 +490,7 @@ class CustomerController extends Controller
             // Add headers
             fputcsv($file, [
                 'name',
-                'phone1',
-                'phone2',
-                'dob',
-                'sex',
-                'work',
-                'workaddress',
-                'idtype',
-                'idnumber',
-                'relation',
+                'phone',
                 'description'
             ]);
 
@@ -596,28 +498,12 @@ class CustomerController extends Controller
             fputcsv($file, [
                 'John Doe',
                 '0712345678',
-                '0755123456',
-                '1990-01-15',
-                'M',
-                'Teacher',
-                'ABC School, Dar es Salaam',
-                'National ID',
-                '123456789',
-                'Spouse',
                 'Sample customer'
             ]);
 
             fputcsv($file, [
                 'Jane Smith',
                 '0723456789',
-                '',
-                '1985-05-20',
-                'F',
-                'Nurse',
-                'City Hospital',
-                'License',
-                '987654321',
-                'Parent',
                 'Another sample'
             ]);
 
@@ -625,6 +511,37 @@ class CustomerController extends Controller
         };
 
         return response()->stream($callback, 200, $headers);
+    }
+
+    /**
+     * Format phone number for SMS sending
+     * If starts with 0, remove 0 and add 255
+     * If starts with +255, remove +
+     */
+    private function formatPhoneNumber($phone)
+    {
+        // Remove any spaces, dashes, or other characters
+        $phone = preg_replace('/[^0-9+]/', '', $phone);
+        
+        // If starts with 0, remove 0 and add 255
+        if (preg_match('/^0/', $phone)) {
+            $phone = '255' . substr($phone, 1);
+        }
+        
+        // If starts with +255, remove +
+        if (preg_match('/^\+255/', $phone)) {
+            $phone = substr($phone, 1);
+        }
+        
+        // If starts with 255, keep as is
+        if (preg_match('/^255/', $phone)) {
+            // Already in correct format
+        } else {
+            // If it doesn't match any pattern, assume it needs 255 prefix
+            $phone = '255' . $phone;
+        }
+        
+        return $phone;
     }
 
     /**
@@ -640,6 +557,11 @@ class CustomerController extends Controller
             throw new \Exception('Beem SMS configuration not found');
         }
 
+        // Format the phone number
+        $formattedPhone = $this->formatPhoneNumber($customer->phone);
+        
+        \Log::info('Sending SMS to formatted number: ' . $formattedPhone . ' (original: ' . $customer->phone . ')');
+
         $message = "Karibu {$customer->name}! Umesajiliwa kwenye mfumo wetu. Nambari yako ya mteja ni: {$customer->customerNo}. Asante!";
         
         $url = 'https://apisms.beem.africa/v1/send';
@@ -652,7 +574,7 @@ class CustomerController extends Controller
             'recipients' => [
                 [
                     'recipient_id' => 1,
-                    'dest_addr' => $customer->phone1
+                    'dest_addr' => $formattedPhone
                 ]
             ]
         ];
@@ -684,6 +606,6 @@ class CustomerController extends Controller
             throw new \Exception('SMS sending failed: ' . ($result['message'] ?? 'Unknown error'));
         }
 
-        \Log::info('Welcome SMS sent successfully to customer: ' . $customer->name . ' (' . $customer->phone1 . ')');
+        \Log::info('Welcome SMS sent successfully to customer: ' . $customer->name . ' (' . $formattedPhone . ')');
     }
 }

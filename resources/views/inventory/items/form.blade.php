@@ -115,9 +115,9 @@
     <!-- Selling Price -->
     <div class="col-md-6 mb-3">
         <label class="form-label">Selling Price <span class="text-danger">*</span></label>
-        <input type="number" step="0.01" name="selling_price" class="form-control @error('selling_price') is-invalid @enderror"
-            value="{{ old('selling_price', $item->selling_price ?? '') }}" placeholder="0.00" required>
-        @error('selling_price') <div class="invalid-feedback">{{ $message }}</div> @enderror
+        <input type="number" step="0.01" name="unit_price" class="form-control @error('unit_price') is-invalid @enderror"
+            value="{{ old('unit_price', $item->unit_price ?? '') }}" placeholder="0.00" required>
+        @error('unit_price') <div class="invalid-feedback">{{ $message }}</div> @enderror
     </div>
 </div>
 

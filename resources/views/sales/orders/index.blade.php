@@ -62,42 +62,52 @@
             </div>
         </div>
 
-        <!-- Orders Table -->
-        <div class="row">
-            <div class="col-12">
-                <div class="card radius-10">
-                    <div class="card-body">
-                        <div class="d-flex justify-content-between align-items-center mb-4">
-                            <h6 class="card-title mb-0">Sales Orders List</h6>
-                            <div>
-                                @can('create sales order')
-                                <a href="{{ route('sales.orders.create') }}" class="btn btn-primary">
-                                    <i class="bx bx-plus"></i> Create Order
-                                </a>
-                                @endcan
-                            </div>
-                        </div>
-
-                        <div class="table-responsive">
-                            <table class="table table-bordered table-striped nowrap" id="orders-table">
-                                <thead>
-                                    <tr>
-                                        <th>Order #</th>
-                                        <th>Customer</th>
-                                        <th>Order Date</th>
-                                        <th>Delivery Date</th>
-                                        <th>Status</th>
-                                        <th>Credit Check</th>
-                                        <th>Inventory</th>
-                                        <th class="text-end">Total Amount</th>
-                                        <th>Actions</th>
-                                    </tr>
-                                </thead>
-                                <tbody></tbody>
-                            </table>
-                        </div>
+        <div class="card">
+            <div class="card-body">
+                <div class="d-lg-flex align-items-center mb-4 gap-3">
+                    <div class="position-relative">
+                        <input type="text" class="form-control ps-5 radius-30" placeholder="Search Orders..." id="search-input">
+                        <span class="position-absolute top-50 product-show translate-middle-y"><i class="bx bx-search"></i></span>
+                    </div>
+                    <div class="ms-auto">
+                        <a href="{{ route('sales.orders.create') }}" class="btn btn-primary radius-30 mt-2 mt-lg-0">
+                            <i class="bx bxs-plus-square"></i>Create Order
+                        </a>
                     </div>
                 </div>
+                <div class="table-responsive">
+                    <table class="table mb-0" id="orders-table">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Order #</th>
+                                <th>Customer</th>
+                                <th>Order Date</th>
+                                <th>Expected Delivery</th>
+                                <th>Status</th>
+                                <th>Total Amount</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- View Order Modal -->
+<div class="modal fade" id="viewOrderModal" tabindex="-1" aria-labelledby="viewOrderModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-xl">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="viewOrderModalLabel">View Order</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body" id="order-details">
+                <!-- Order details will be loaded here -->
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
             </div>
         </div>
     </div>
@@ -125,8 +135,6 @@ $(document).ready(function() {
             { data: 'formatted_date' },
             { data: 'formatted_delivery_date' },
             { data: 'status_badge' },
-            { data: 'credit_status' },
-            { data: 'inventory_status' },
             { 
                 data: 'formatted_total',
                 className: 'text-end'
@@ -256,9 +264,97 @@ $(document).ready(function() {
         });
     }
 
+    function convertToInvoice(id) {
+        Swal.fire({
+            title: 'Convert to Invoice',
+            text: 'Are you sure you want to convert this order to an invoice?',
+            icon: 'question',
+            showCancelButton: true,
+            confirmButtonText: 'Yes, convert it!',
+            cancelButtonText: 'Cancel'
+        }).then((result) => {
+            if (!result.isConfirmed) return;
+            
+            $.ajax({
+                url: '{{ route("sales.orders.convert-to-invoice", ":id") }}'.replace(':id', id),
+                type: 'POST',
+                data: {
+                    _token: '{{ csrf_token() }}'
+                },
+                success: function(response) {
+                    if (response.success) {
+                        Swal.fire({
+                            title: 'Converted Successfully!',
+                            text: 'Order has been converted to invoice successfully.',
+                            icon: 'success',
+                            showCancelButton: true,
+                            confirmButtonText: 'View Invoice',
+                            cancelButtonText: 'Stay Here'
+                        }).then((result) => {
+                            if (result.isConfirmed && response.invoice_url) {
+                                window.open(response.invoice_url, '_blank');
+                            }
+                        });
+                    } else {
+                        Swal.fire('Error', response.message || 'Failed to convert order to invoice', 'error');
+                    }
+                },
+                error: function(xhr) {
+                    console.error('AJAX Error:', xhr);
+                    Swal.fire('Error', 'Error converting order to invoice. Please try again.', 'error');
+                }
+            });
+        });
+    }
+
+    function convertToDelivery(id) {
+        Swal.fire({
+            title: 'Convert to Delivery',
+            text: 'Are you sure you want to convert this order to a delivery note?',
+            icon: 'question',
+            showCancelButton: true,
+            confirmButtonText: 'Yes, convert it!',
+            cancelButtonText: 'Cancel'
+        }).then((result) => {
+            if (!result.isConfirmed) return;
+            
+            $.ajax({
+                url: '{{ route("sales.orders.convert-to-delivery", ":id") }}'.replace(':id', id),
+                type: 'POST',
+                data: {
+                    _token: '{{ csrf_token() }}'
+                },
+                success: function(response) {
+                    if (response.success) {
+                        Swal.fire({
+                            title: 'Converted Successfully!',
+                            text: 'Order has been converted to delivery successfully.',
+                            icon: 'success',
+                            showCancelButton: true,
+                            confirmButtonText: 'View Delivery',
+                            cancelButtonText: 'Stay Here'
+                        }).then((result) => {
+                            if (result.isConfirmed && response.delivery_url) {
+                                window.open(response.delivery_url, '_blank');
+                            }
+                        });
+                    } else {
+                        Swal.fire('Error', response.message || 'Failed to convert order to delivery', 'error');
+                    }
+                },
+                error: function(xhr) {
+                    console.error('AJAX Error:', xhr);
+                    Swal.fire('Error', 'Error converting order to delivery. Please try again.', 'error');
+                }
+            });
+        });
+    }
+
     // Make functions globally available
     window.deleteOrder = deleteOrder;
     window.approveOrder = approveOrder;
+    window.convertToInvoice = convertToInvoice;
+    window.convertToDelivery = convertToDelivery;
 });
 </script>
 @endpush 

@@ -177,11 +177,37 @@ class SystemSetting extends Model
             'log_level' => ['value' => config('logging.default'), 'type' => 'string', 'group' => 'maintenance', 'label' => 'Log Level'],
             
             // Microfinance Specific Settings
-            'loan_processing_fee' => ['value' => 2.0, 'type' => 'string', 'group' => 'microfinance', 'label' => 'Loan Processing Fee (%)'],
-            'savings_interest_rate' => ['value' => 5.0, 'type' => 'string', 'group' => 'microfinance', 'label' => 'Savings Interest Rate (%)'],
-            'minimum_savings_balance' => ['value' => 100, 'type' => 'string', 'group' => 'microfinance', 'label' => 'Minimum Savings Balance'],
-            'late_payment_penalty' => ['value' => 5.0, 'type' => 'string', 'group' => 'microfinance', 'label' => 'Late Payment Penalty (%)'],
-            'grace_period_days' => ['value' => 7, 'type' => 'integer', 'group' => 'microfinance', 'label' => 'Grace Period (days)'],
+            'microfinance' => [
+                'default_interest_rate' => ['value' => 12.5, 'type' => 'string', 'group' => 'microfinance', 'label' => 'Default Interest Rate (%)'],
+                'processing_fee' => ['value' => 2.0, 'type' => 'string', 'group' => 'microfinance', 'label' => 'Processing Fee (%)'],
+            ],
+
+            // Inventory Specific Settings
+            'inventory' => [
+                'low_stock_threshold' => ['value' => 10, 'type' => 'integer', 'group' => 'inventory', 'label' => 'Low Stock Threshold'],
+                'auto_reorder_point' => ['value' => 5, 'type' => 'integer', 'group' => 'inventory', 'label' => 'Auto Reorder Point'],
+                'default_unit' => ['value' => 'pieces', 'type' => 'string', 'group' => 'inventory', 'label' => 'Default Unit'],
+                'cost_method' => ['value' => 'fifo', 'type' => 'string', 'group' => 'inventory', 'label' => 'Cost Method'],
+                'barcode_prefix' => ['value' => 'INV', 'type' => 'string', 'group' => 'inventory', 'label' => 'Barcode Prefix'],
+                'enable_batch_tracking' => ['value' => true, 'type' => 'boolean', 'group' => 'inventory', 'label' => 'Enable Batch Tracking'],
+                'enable_expiry_tracking' => ['value' => true, 'type' => 'boolean', 'group' => 'inventory', 'label' => 'Enable Expiry Tracking'],
+                'enable_serial_tracking' => ['value' => false, 'type' => 'boolean', 'group' => 'inventory', 'label' => 'Enable Serial Tracking'],
+                'default_location' => ['value' => 'Main Warehouse', 'type' => 'string', 'group' => 'inventory', 'label' => 'Default Location'],
+                'default_inventory_account' => ['value' => null, 'type' => 'integer', 'group' => 'inventory', 'label' => 'Default Inventory Account (Asset)'],
+                'default_sales_account' => ['value' => null, 'type' => 'integer', 'group' => 'inventory', 'label' => 'Default Sales Account (Revenue)'],
+                'default_cost_account' => ['value' => null, 'type' => 'integer', 'group' => 'inventory', 'label' => 'Default Cost Account (COGS)'],
+                'default_opening_balance_account' => ['value' => null, 'type' => 'integer', 'group' => 'inventory', 'label' => 'Default Opening Balance Account (Retained Earnings)'],
+                'default_vat_account' => ['value' => null, 'type' => 'integer', 'group' => 'inventory', 'label' => 'Default VAT Account (Liability)'],
+                'default_withholding_tax_account' => ['value' => null, 'type' => 'integer', 'group' => 'inventory', 'label' => 'Default Withholding Tax Account (Liability)'],
+                'default_withholding_tax_expense_account' => ['value' => null, 'type' => 'integer', 'group' => 'inventory', 'label' => 'Default Withholding Tax Expense Account (Expense)'],
+                'default_purchase_payable_account' => ['value' => null, 'type' => 'integer', 'group' => 'inventory', 'label' => 'Default Purchase Payable Account (Liability)'],
+                'default_discount_account' => ['value' => null, 'type' => 'integer', 'group' => 'inventory', 'label' => 'Default Discount Account (Expense)'],
+                'default_discount_income_account' => ['value' => null, 'type' => 'integer', 'group' => 'inventory', 'label' => 'Default Discount Income Account (Revenue)'],
+                'default_is_withholding_receivable' => ['value' => false, 'type' => 'boolean', 'group' => 'inventory', 'label' => 'Default Withholding Tax Type'],
+                'default_early_payment_discount_account' => ['value' => null, 'type' => 'integer', 'group' => 'inventory', 'label' => 'Default Early Payment Discount Account (Expense)'],
+                'default_late_payment_fees_account' => ['value' => null, 'type' => 'integer', 'group' => 'inventory', 'label' => 'Default Late Payment Fees Account (Revenue)'],
+                'default_receivable_account' => ['value' => null, 'type' => 'integer', 'group' => 'inventory', 'label' => 'Default Accounts Receivable Account (Asset)'],
+            ],
         ];
 
         foreach ($defaults as $key => $config) {

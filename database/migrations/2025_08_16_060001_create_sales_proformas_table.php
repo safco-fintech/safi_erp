@@ -20,10 +20,12 @@ return new class extends Migration
             $table->date('proforma_date');
             $table->date('valid_until')->nullable();
             $table->decimal('subtotal', 15, 2)->default(0);
+            $table->decimal('vat_rate', 5, 2)->default(0);
             $table->decimal('vat_amount', 15, 2)->default(0);
             $table->decimal('discount_amount', 15, 2)->default(0);
             $table->decimal('total_amount', 15, 2)->default(0);
             $table->text('notes')->nullable();
+            $table->text('terms_conditions')->nullable();
             $table->enum('status', ['draft', 'sent', 'accepted', 'rejected', 'expired'])->default('draft');
             
             $table->softDeletes();

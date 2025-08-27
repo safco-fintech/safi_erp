@@ -12,13 +12,27 @@ return new class extends Migration
     public function up(): void
     {
         Schema::table('customers', function (Blueprint $table) {
-            $table->decimal('credit_limit', 15, 2)->nullable()->after('has_cash_deposit');
-            $table->string('company_name')->nullable()->after('credit_limit');
-            $table->string('company_registration_number')->nullable()->after('company_name');
-            $table->string('tin_number')->nullable()->after('company_registration_number');
-            $table->string('vat_number')->nullable()->after('tin_number');
-            $table->text('company_address')->nullable()->after('vat_number');
-            $table->text('business_description')->nullable()->after('company_address');
+            if (!Schema::hasColumn('customers', 'credit_limit')) {
+                $table->decimal('credit_limit', 15, 2)->nullable()->after('has_cash_deposit');
+            }
+            if (!Schema::hasColumn('customers', 'company_name')) {
+                $table->string('company_name')->nullable()->after('credit_limit');
+            }
+            if (!Schema::hasColumn('customers', 'company_registration_number')) {
+                $table->string('company_registration_number')->nullable()->after('company_name');
+            }
+            if (!Schema::hasColumn('customers', 'tin_number')) {
+                $table->string('tin_number')->nullable()->after('company_registration_number');
+            }
+            if (!Schema::hasColumn('customers', 'vat_number')) {
+                $table->string('vat_number')->nullable()->after('tin_number');
+            }
+            if (!Schema::hasColumn('customers', 'company_address')) {
+                $table->text('company_address')->nullable()->after('vat_number');
+            }
+            if (!Schema::hasColumn('customers', 'business_description')) {
+                $table->text('business_description')->nullable()->after('company_address');
+            }
         });
     }
 
