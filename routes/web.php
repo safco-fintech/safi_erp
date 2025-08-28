@@ -647,9 +647,13 @@ Route::resource('credit-notes', CreditNoteController::class);
 Route::post('credit-notes/{encodedId}/approve', [CreditNoteController::class, 'approve'])->name('credit-notes.approve');
 Route::post('credit-notes/{encodedId}/cancel', [CreditNoteController::class, 'cancel'])->name('credit-notes.cancel');
 Route::post('credit-notes/{encodedId}/apply', [CreditNoteController::class, 'apply'])->name('credit-notes.apply');
+Route::post('credit-notes/{encodedId}/apply-to-invoice', [CreditNoteController::class, 'applyToInvoice'])->name('credit-notes.apply-to-invoice');
+Route::post('credit-notes/{encodedId}/process-refund', [CreditNoteController::class, 'processRefund'])->name('credit-notes.process-refund');
 Route::get('credit-notes/customer/{customerId}/invoices', [CreditNoteController::class, 'getCustomerInvoices'])->name('credit-notes.customer-invoices');
+Route::get('credit-notes/customer/{customerId}/available-invoices', [CreditNoteController::class, 'getAvailableInvoices'])->name('credit-notes.available-invoices');
 Route::get('credit-notes/invoice/{invoiceId}/items', [CreditNoteController::class, 'getInvoiceItems'])->name('credit-notes.invoice-items');
 Route::get('credit-notes/item-details/{id}', [CreditNoteController::class, 'getInventoryItem'])->name('credit-notes.item-details');
+Route::get('credit-notes/statistics', [CreditNoteController::class, 'getStatistics'])->name('credit-notes.statistics');
 
 // Debug route for credit note testing
 Route::post('credit-notes/test-debug', [CreditNoteController::class, 'testDebug'])->name('credit-notes.test-debug');

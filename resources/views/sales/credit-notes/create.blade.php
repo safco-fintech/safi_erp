@@ -7,602 +7,696 @@
     <div class="page-content">
         <x-breadcrumbs-with-icons :links="[
             ['label' => 'Dashboard', 'url' => route('dashboard'), 'icon' => 'bx bx-home'],
-            ['label' => 'Sales', 'url' => route('sales.index'), 'icon' => 'bx bx-shopping-bag'],
-            ['label' => 'Credit Notes', 'url' => route('sales.credit-notes.index'), 'icon' => 'bx bx-undo'],
-            ['label' => 'Create', 'url' => '#', 'icon' => 'bx bx-plus']
+            ['label' => 'Sales', 'url' => route('sales.index'), 'icon' => 'bx bx-store'],
+            ['label' => 'Credit Notes', 'url' => route('sales.credit-notes.index'), 'icon' => 'bx bx-minus-circle'],
+            ['label' => 'Create Credit Note', 'url' => '#', 'icon' => 'bx bx-plus']
         ]" />
         <h6 class="mb-0 text-uppercase">CREATE CREDIT NOTE</h6>
         <hr />
 
-        <form id="credit-note-form" method="POST" action="{{ route('sales.credit-notes.store') }}">
-            @csrf
-            
-            <!-- Basic Information Card -->
-            <div class="card">
-                <div class="card-header">
-                    <h6 class="mb-0"><i class="bx bx-info-circle me-2"></i>Basic Information</h6>
-                </div>
-                <div class="card-body">
+        <div class="card">
+            <div class="card-header bg-primary text-white">
+                <h5 class="mb-0"><i class="bx bx-minus-circle me-2"></i>New Credit Note</h5>
+            </div>
+            <div class="card-body">
+                <form id="credit-note-form" method="POST" action="{{ route('sales.credit-notes.store') }}">
+                    @csrf
+                    <input type="hidden" id="sales_invoice_id" name="sales_invoice_id" value="">
+
                     <div class="row">
                         <div class="col-md-6">
                             <div class="mb-3">
                                 <label for="customer_id" class="form-label">Customer <span class="text-danger">*</span></label>
-                                <select class="form-select select2-single @error('customer_id') is-invalid @enderror" id="customer_id" name="customer_id" required>
+                                <select class="form-select select2-single" id="customer_id" name="customer_id" required>
                                     <option value="">Select Customer</option>
                                     @foreach($customers as $customer)
-                                        <option value="{{ $customer->id }}" {{ old('customer_id') == $customer->id ? 'selected' : '' }}>
-                                            {{ $customer->name }} - {{ $customer->phone ?? 'No Phone' }}
-                                        </option>
+                                        <option value="{{ $customer->id }}">{{ $customer->name }} - {{ $customer->phone }}</option>
                                     @endforeach
                                 </select>
-                                @error('customer_id')
-                                    <div class="invalid-feedback">{{ $message }}</div>
-                                @enderror
+                                <div class="invalid-feedback"></div>
                             </div>
                         </div>
-                        <div class="col-md-6">
-                            <div class="mb-3">
-                                <label for="sales_invoice_id" class="form-label">Sales Invoice <span class="text-danger">*</span></label>
-                                <select class="form-select select2-single @error('sales_invoice_id') is-invalid @enderror" id="sales_invoice_id" name="sales_invoice_id" required>
-                                    <option value="">Select Invoice</option>
-                                </select>
-                                @error('sales_invoice_id')
-                                    <div class="invalid-feedback">{{ $message }}</div>
-                                @enderror
-                            </div>
-                        </div>
-                    </div>
 
-                                        <div class="row">
-                        <div class="col-md-6">
+                        <div class="col-md-3">
                             <div class="mb-3">
                                 <label for="credit_note_date" class="form-label">Credit Note Date <span class="text-danger">*</span></label>
-                                <input type="date" class="form-control @error('credit_note_date') is-invalid @enderror" 
-                                       id="credit_note_date" name="credit_note_date" 
-                                       value="{{ old('credit_note_date', date('Y-m-d')) }}" required>
-                                @error('credit_note_date')
-                                    <div class="invalid-feedback">{{ $message }}</div>
-                                @enderror
+                                <input type="date" class="form-control" id="credit_note_date" name="credit_note_date" value="{{ date('Y-m-d') }}" required>
+                                <div class="invalid-feedback"></div>
                             </div>
                         </div>
-                        <div class="col-md-6">
+
+                        <div class="col-md-3">
                             <div class="mb-3">
-                                <label for="type" class="form-label">Type <span class="text-danger">*</span></label>
-                                <select class="form-select select2-single @error('type') is-invalid @enderror" id="type" name="type" required>
-                                    <option value="">Select Type</option>
-                                    <option value="return" {{ old('type') == 'return' ? 'selected' : '' }}>Return</option>
-                                    <option value="discount" {{ old('type') == 'discount' ? 'selected' : '' }}>Discount</option>
-                                    <option value="correction" {{ old('type') == 'correction' ? 'selected' : '' }}>Correction</option>
-                                    <option value="other" {{ old('type') == 'other' ? 'selected' : '' }}>Other</option>
+                                <label for="currency" class="form-label">Currency</label>
+                                <select class="form-select" id="currency" name="currency">
+                                    <option value="TZS" selected>TZS</option>
+                                    <option value="USD">USD</option>
+                                    <option value="EUR">EUR</option>
                                 </select>
-                                @error('type')
-                                    <div class="invalid-feedback">{{ $message }}</div>
-                                @enderror
                             </div>
                         </div>
                     </div>
 
                     <div class="row">
-                        <div class="col-md-6">
+                        <div class="col-md-4">
                             <div class="mb-3">
-                                <label for="reason" class="form-label">Reason <span class="text-danger">*</span></label>
-                                <textarea class="form-control @error('reason') is-invalid @enderror" 
-                                          id="reason" name="reason" rows="3" 
-                                          placeholder="Enter reason for credit note..." required>{{ old('reason') }}</textarea>
-                                @error('reason')
-                                    <div class="invalid-feedback">{{ $message }}</div>
-                                @enderror
+                                <label for="reference_invoice_id" class="form-label">Reference Invoice</label>
+                                <select class="form-select select2-single" id="reference_invoice_id" name="reference_invoice_id">
+                                    <option value="">Select Invoice (Optional)</option>
+                                    @foreach($invoices as $invoice)
+                                        <option value="{{ $invoice->id }}">{{ $invoice->invoice_number ?? ('INV-' . $invoice->id) }} - {{ $invoice->customer->name ?? '' }}</option>
+                                    @endforeach
+                                </select>
+                                <small class="text-muted">If this credit note references a specific sales invoice</small>
                             </div>
                         </div>
+                        <div class="col-md-4">
+                            <div class="mb-3">
+                                <label for="type" class="form-label">Credit Note Type <span class="text-danger">*</span></label>
+                                <select class="form-select" id="type" name="type" required>
+                                    @foreach($creditNoteTypes as $key => $label)
+                                        <option value="{{ $key }}">{{ $label }}</option>
+                                    @endforeach
+                                </select>
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="mb-3">
+                                <label for="reason_code" class="form-label">Reason Code</label>
+                                <select class="form-select" id="reason_code" name="reason_code">
+                                    <option value="">Select Reason (Optional)</option>
+                                    @foreach($reasonCodes as $key => $label)
+                                        <option value="{{ $key }}">{{ $label }}</option>
+                                    @endforeach
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="row">
+                        <div class="col-md-8">
+                            <div class="mb-3">
+                                <label for="reason" class="form-label">Reason Details <span class="text-danger">*</span></label>
+                                <textarea class="form-control" id="reason" name="reason" rows="3" placeholder="Describe the reason for this credit note" required></textarea>
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="mb-3">
+                                <label for="warehouse_id" class="form-label">Warehouse</label>
+                                <select class="form-select select2-single" id="warehouse_id" name="warehouse_id">
+                                    <option value="">Select Warehouse</option>
+                                    @foreach($warehouses as $wh)
+                                        <option value="{{ $wh->id }}">{{ $wh->name }}</option>
+                                    @endforeach
+                                </select>
+                                <small class="text-muted">Required when returning to stock</small>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="row">
+                        <div class="col-md-4">
+                            <div class="form-check mb-3">
+                                <input type="hidden" name="refund_now" value="0">
+                                <input class="form-check-input" type="checkbox" value="1" id="refund_now" name="refund_now">
+                                <label class="form-check-label" for="refund_now">Refund customer now</label>
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="form-check mb-3">
+                                <input type="hidden" name="return_to_stock" value="0">
+                                <input class="form-check-input" type="checkbox" value="1" id="return_to_stock" name="return_to_stock">
+                                <label class="form-check-label" for="return_to_stock">Return items to stock</label>
+                            </div>
+                        </div>
+                        <div class="col-md-4" id="exchange_rate_group" style="display:none;">
+                            <label for="exchange_rate" class="form-label">Exchange Rate</label>
+                            <input type="number" step="0.0001" min="0" class="form-control" id="exchange_rate" name="exchange_rate" placeholder="Enter exchange rate">
+                        </div>
+                    </div>
+
+                    <div class="card mt-3">
+                        <div class="card-header d-flex justify-content-between align-items-center">
+                            <h6 class="mb-0">Items</h6>
+                            <button type="button" class="btn btn-primary btn-sm" id="add-item">
+                                <i class="bx bx-plus me-1"></i>Add Item
+                            </button>
+                        </div>
+                        <div class="card-body">
+                            <div class="table-responsive">
+                                <table class="table" id="items-table">
+                                    <thead>
+                                        <tr>
+                                            <th width="30%">Item</th>
+                                            <th width="15%">Quantity</th>
+                                            <th width="15%">Unit Price</th>
+                                            <th width="15%">VAT</th>
+                                            <th width="15%">Line Total</th>
+                                            <th width="10%">Action</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="items-tbody"></tbody>
+                                    <tfoot>
+                                        <tr>
+                                            <td colspan="5" class="text-end"><strong>Subtotal:</strong></td>
+                                            <td><strong id="subtotal">0.00</strong></td>
+                                            <td></td>
+                                        </tr>
+                                        <input type="hidden" name="subtotal" id="subtotal-input" value="0">
+                                        <tr id="vat-row" style="display: none;">
+                                            <td colspan="5" class="text-end"><strong>VAT Amount:</strong></td>
+                                            <td><strong id="vat-amount">0.00</strong></td>
+                                            <td></td>
+                                        </tr>
+                                        <input type="hidden" name="vat_amount" id="vat-amount-input" value="0">
+                                        <tr>
+                                            <td colspan="5" class="text-end"><strong>Discount:</strong></td>
+                                            <td>
+                                                <input type="number" class="form-control" id="discount_amount" name="discount_amount" value="0" step="0.01" min="0" placeholder="0.00">
+                                            </td>
+                                            <td></td>
+                                        </tr>
+                                        <tr class="table-info">
+                                            <td colspan="5" class="text-end"><strong>Total Amount:</strong></td>
+                                            <td><strong id="total-amount">0.00</strong></td>
+                                            <td></td>
+                                        </tr>
+                                        <input type="hidden" name="total_amount" id="total-amount-input" value="0">
+                                    </tfoot>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="row mt-4">
                         <div class="col-md-6">
                             <div class="mb-3">
                                 <label for="notes" class="form-label">Notes</label>
-                                <textarea class="form-control @error('notes') is-invalid @enderror" 
-                                          id="notes" name="notes" rows="3" 
-                                          placeholder="Additional notes...">{{ old('notes') }}</textarea>
-                                @error('notes')
-                                    <div class="invalid-feedback">{{ $message }}</div>
-                                @enderror
+                                <textarea class="form-control" id="notes" name="notes" rows="4" placeholder="Additional notes for this credit note..."></textarea>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label for="terms_conditions" class="form-label">Terms & Conditions</label>
+                                <textarea class="form-control" id="terms_conditions" name="terms_conditions" rows="4" placeholder="Terms and conditions..."></textarea>
                             </div>
                         </div>
                     </div>
-                </div>
-            </div>
 
-            <!-- Items Section -->
-            <div class="card mt-4">
-                <div class="card-header">
-                    <h6 class="mb-0"><i class="bx bx-package me-2"></i>Credit Note Items (Read-only from Invoice)</h6>
-                </div>
-                <div class="card-body">
-                    <div id="items-container">
-                        <!-- Items will be loaded here -->
-                    </div>
-                    
-                    <!-- No Items Message -->
-                    <div id="no-items-message" class="text-center py-4">
-                        <i class="bx bx-package fs-1 text-muted"></i>
-                        <p class="text-muted mt-2">No items loaded yet. Please select a customer and invoice to load items.</p>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Totals Section -->
-            <div class="row mt-4">
-                <div class="col-md-6 offset-md-6">
-                    <div class="card">
-                        <div class="card-header">
-                            <h6 class="mb-0"><i class="bx bx-calculator me-2"></i>Summary</h6>
-                        </div>
-                        <div class="card-body">
-                            <div class="d-flex justify-content-between mb-2">
-                                <span>Subtotal:</span>
-                                <span id="subtotal" class="fw-bold">TZS 0.00</span>
-                            </div>
-                            <div class="d-flex justify-content-between mb-2">
-                                <span>VAT Amount:</span>
-                                <span id="vat_amount" class="fw-bold">TZS 0.00</span>
-                            </div>
-                            <div class="d-flex justify-content-between mb-2">
-                                <span>Discount:</span>
-                                <span id="discount_amount" class="fw-bold">TZS 0.00</span>
-                            </div>
-                            <hr>
-                            <div class="d-flex justify-content-between fw-bold fs-5">
-                                <span>Total:</span>
-                                <span id="total_amount" class="text-primary">TZS 0.00</span>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Form Actions -->
-            <div class="card mt-4">
-                <div class="card-body">
-                    <div class="d-flex gap-2">
-                        <button type="submit" class="btn btn-primary" id="submit-btn">
-                            <i class="bx bx-save"></i> Create Credit Note
-                        </button>
-                        <a href="{{ route('sales.credit-notes.index') }}" class="btn btn-secondary">
-                            <i class="bx bx-x"></i> Cancel
+                    <div class="d-flex gap-2 justify-content-end">
+                        <a href="{{ route('sales.credit-notes.index') }}" class="btn btn-outline-secondary">
+                            <i class="bx bx-x me-1"></i>Cancel
                         </a>
-                        <button type="button" class="btn btn-outline-info" id="preview-btn">
-                            <i class="bx bx-show"></i> Preview
+                        <button type="submit" class="btn btn-primary" id="submit-btn">
+                            <i class="bx bx-check me-1"></i>Create Credit Note
                         </button>
                     </div>
-                </div>
+                </form>
             </div>
-        </form>
+        </div>
     </div>
 </div>
 
-<!-- Item Template (Hidden) -->
-<template id="item-template">
-    <div class="item-row border rounded p-3 mb-3" data-item-index="">
-        <div class="row">
-            <div class="col-md-3">
-                <label class="form-label">Item Name <span class="text-danger">*</span></label>
-                <input type="text" class="form-control item-name" name="items[INDEX][item_name]" required>
-                <input type="hidden" class="item-inventory-id" name="items[INDEX][inventory_item_id]">
-            </div>
-            <div class="col-md-2">
-                <label class="form-label">Quantity <span class="text-danger">*</span></label>
-                <input type="number" class="form-control item-quantity" name="items[INDEX][quantity]" 
-                       step="0.01" min="0.01" required readonly>
-            </div>
-            <div class="col-md-2">
-                <label class="form-label">Unit Price <span class="text-danger">*</span></label>
-                <input type="number" class="form-control item-unit-price" name="items[INDEX][unit_price]" 
-                       step="0.01" min="0" required readonly>
-            </div>
-            <div class="col-md-2">
-                <label class="form-label">VAT Type</label>
-                <select class="form-select item-vat-type" name="items[INDEX][vat_type]">
-                    <option value="inclusive">Inclusive</option>
-                    <option value="exclusive">Exclusive</option>
-                    <option value="no_vat">No VAT</option>
-                </select>
-            </div>
-            <div class="col-md-2 vat-rate-column" style="display: none;">
-                <label class="form-label">VAT Rate (%)</label>
-                <input type="number" class="form-control item-vat-rate" name="items[INDEX][vat_rate]" 
-                       step="0.01" min="0" max="100" readonly>
-            </div>
-            <div class="col-md-1">
-                <label class="form-label">&nbsp;</label>
-                <div class="text-muted small">Read-only</div>
-            </div>
-        </div>
-        
-        <div class="row mt-3">
-            <div class="col-md-3">
-                <label class="form-label">Discount Type</label>
-                <select class="form-select item-discount-type" name="items[INDEX][discount_type]">
-                    <option value="none">None</option>
-                    <option value="percentage">Percentage</option>
-                    <option value="fixed">Fixed Amount</option>
-                </select>
-            </div>
-            <div class="col-md-3">
-                <label class="form-label">Discount Rate/Amount</label>
-                <input type="number" class="form-control item-discount-rate" name="items[INDEX][discount_rate]" 
-                       step="0.01" min="0" value="0" readonly>
-            </div>
-            <div class="col-md-3">
-                <label class="form-label">Line Total</label>
-                <input type="text" class="form-control item-line-total" readonly>
-            </div>
-            <div class="col-md-3">
-                <label class="form-label">VAT Amount</label>
-                <input type="text" class="form-control item-vat-amount" readonly>
-            </div>
-        </div>
-    </div>
-</template>
-
-<!-- Preview Modal -->
-<div class="modal fade" id="previewModal" tabindex="-1" aria-labelledby="previewModalLabel" aria-hidden="true">
-    <div class="modal-dialog modal-xl">
+<!-- Item Selection Modal -->
+<div class="modal fade" id="itemModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg">
         <div class="modal-content">
             <div class="modal-header">
-                <h5 class="modal-title" id="previewModalLabel">Credit Note Preview</h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                <h5 class="modal-title">Add Item</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
             </div>
-            <div class="modal-body" id="preview-content">
-                <!-- Preview content will be loaded here -->
+            <div class="modal-body">
+                <div class="mb-3">
+                    <label for="modal_item_id" class="form-label">Select Item</label>
+                    <select class="form-select select2-modal" id="modal_item_id">
+                        <option value="">Choose an item...</option>
+                        @foreach($items as $item)
+                            <option value="{{ $item->id }}"
+                                    data-name="{{ $item->name }}"
+                                    data-code="{{ $item->code }}"
+                                    data-price="{{ $item->unit_price }}"
+                                    data-stock="{{ $item->current_stock }}"
+                                    data-unit="{{ $item->unit_of_measure }}"
+                                    data-vat-rate="18"
+                                    data-vat-type="inclusive">
+                                {{ $item->name }} ({{ $item->code }}) - Price: {{ number_format($item->unit_price, 2) }} - Stock: {{ $item->current_stock }}
+                            </option>
+                        @endforeach
+                    </select>
+                </div>
+                <div class="row">
+                    <div class="col-md-6">
+                        <div class="mb-3">
+                            <label for="modal_quantity" class="form-label">Quantity</label>
+                            <input type="number" class="form-control" id="modal_quantity" value="1" step="0.01" min="0.01">
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="mb-3">
+                            <label for="modal_unit_price" class="form-label">Unit Price</label>
+                            <input type="number" class="form-control" id="modal_unit_price" step="0.01" min="0">
+                        </div>
+                    </div>
+                </div>
+                <div class="row">
+                    <div class="col-md-6">
+                        <div class="mb-3">
+                            <label for="modal_vat_type" class="form-label">VAT Type</label>
+                            <select class="form-select" id="modal_vat_type">
+                                <option value="no_vat">No VAT</option>
+                                <option value="inclusive">Inclusive</option>
+                                <option value="exclusive">Exclusive</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="mb-3">
+                            <label for="modal_vat_rate" class="form-label">VAT Rate (%)</label>
+                            <input type="number" class="form-control" id="modal_vat_rate" value="18" step="0.01" min="0">
+                        </div>
+                    </div>
+                </div>
+
+                <div class="row">
+                    <div class="col-md-6">
+                        <div class="mb-3">
+                            <label for="modal_return_condition" class="form-label">Return Condition</label>
+                            <select class="form-select" id="modal_return_condition">
+                                <option value="">Select (optional)</option>
+                                <option value="resellable">Resellable</option>
+                                <option value="damaged">Damaged</option>
+                                <option value="scrap">Scrap</option>
+                                <option value="refurbish">Refurbish</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="mb-3">
+                            <label for="modal_notes" class="form-label">Line Notes</label>
+                            <input type="text" class="form-control" id="modal_notes" placeholder="Optional">
+                        </div>
+                    </div>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">Line Total</label>
+                    <div class="border rounded p-2 bg-light">
+                        <span class="fw-bold" id="modal-line-total">0.00</span>
+                    </div>
+                </div>
             </div>
             <div class="modal-footer">
-                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
-                <button type="button" class="btn btn-primary" onclick="document.getElementById('credit-note-form').submit()">
-                    <i class="bx bx-save"></i> Create Credit Note
-                </button>
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                <button type="button" class="btn btn-primary" id="add-item-btn">Add Item</button>
             </div>
         </div>
     </div>
 </div>
-@endsection
 
 @push('scripts')
 <script>
 $(document).ready(function() {
-    let itemCounter = 0;
-    let selectedInvoice = null;
+    $('.select2-single').select2({ theme: 'bootstrap-5', width: '100%' });
+    $('.select2-modal').select2({ theme: 'bootstrap-5', width: '100%', dropdownParent: $('#itemModal') });
 
-    // Initialize Select2
-    $('.select2-single').select2({
-        theme: 'bootstrap-5',
-        width: '100%',
-        placeholder: 'Select an option'
-    });
-
-    // Load invoices when customer is selected
-    $('#customer_id').change(function() {
-        const customerId = $(this).val();
-        if (customerId) {
-            loadInvoices(customerId);
+    $('#currency').on('change', function() {
+        if ($(this).val() !== 'TZS') {
+            $('#exchange_rate_group').show();
         } else {
-            $('#sales_invoice_id').html('<option value="">Select Invoice</option>');
-            clearItems();
+            $('#exchange_rate_group').hide();
+            $('#exchange_rate').val('');
         }
     });
 
-    // Load invoice items when invoice is selected
-    $('#sales_invoice_id').change(function() {
-        const invoiceId = $(this).val();
+    // When customer changes, we can optionally filter invoices (progressive enhancement)
+    $('#customer_id').on('change', function() {
+        const customerId = $(this).val();
+        const $refSelect = $('#reference_invoice_id');
+        $('#sales_invoice_id').val('');
+        $refSelect.prop('disabled', true);
+        $refSelect.html('<option value="">Select Invoice (Optional)</option>').trigger('change');
+        if (!customerId) {
+            $refSelect.html('<option value="">Select Invoice (Optional)</option>').prop('disabled', false).trigger('change');
+            return;
+        }
+        const url = `{{ route('sales.credit-notes.customer-invoices', ':customerId') }}`.replace(':customerId', customerId);
+        $.get(url)
+            .done(function(invoices) {
+                let options = '<option value="">Select Invoice (Optional)</option>';
+                invoices.forEach(inv => {
+                    const label = `${inv.invoice_number ?? ('INV-' + inv.id)} - ${inv.status} - ${new Date(inv.invoice_date).toLocaleDateString()}`;
+                    options += `<option value="${inv.id}">${label}</option>`;
+                });
+                $refSelect.html(options).prop('disabled', false).trigger('change');
+            })
+            .fail(function() {
+                $refSelect.html('<option value="">Failed to load invoices</option>').prop('disabled', false).trigger('change');
+            });
+    });
+
+    // Auto-fetch invoices if a customer is already selected (e.g., when returning to the form)
+    if ($('#customer_id').val()) {
+        $('#customer_id').trigger('change');
+    }
+
+    // Sync selected reference invoice to hidden sales_invoice_id for scenarios that require it
+    $('#reference_invoice_id').on('change', function() {
+        const invoiceId = $(this).val() || '';
+        $('#sales_invoice_id').val(invoiceId);
         if (invoiceId) {
             loadInvoiceItems(invoiceId);
         } else {
-            clearItems();
+            // Clear items if no invoice selected
+            $('#items-tbody').empty();
+            itemCounter = 0;
+            calculateTotals();
         }
     });
-
-    // Credit note items are read-only and loaded from invoice
-    // No manual item addition needed
-
-    // Credit note items are read-only - no removal needed
-
-    // Credit note items are read-only - no input change handlers needed
-
-    // Preview button
-    $('#preview-btn').click(function() {
-        generatePreview();
-    });
-
-    function loadInvoices(customerId) {
-        $.ajax({
-            url: '{{ route("sales.credit-notes.customer-invoices", ":id") }}'.replace(':id', customerId),
-            type: 'GET',
-            success: function(response) {
-                let options = '<option value="">Select Invoice</option>';
-                response.forEach(function(invoice) {
-                    options += `<option value="${invoice.id}">${invoice.invoice_number} - TZS ${parseFloat(invoice.total_amount).toFixed(2)}</option>`;
-                });
-                $('#sales_invoice_id').html(options);
-            },
-            error: function() {
-                Swal.fire('Error', 'Failed to load invoices', 'error');
-            }
-        });
-    }
 
     function loadInvoiceItems(invoiceId) {
-        $.ajax({
-            url: '{{ route("sales.credit-notes.invoice-items", ":id") }}'.replace(':id', invoiceId),
-            type: 'GET',
-            success: function(response) {
-                clearItems();
-                
-                // Check if any item has VAT
-                let hasVat = response.some(item => item.vat_rate > 0);
-                
-                response.forEach(function(item) {
-                    addItemRow(item, hasVat);
+        const url = `{{ route('sales.credit-notes.invoice-items', ':invoiceId') }}`.replace(':invoiceId', invoiceId);
+        // Disable UI while loading
+        $('#reference_invoice_id').prop('disabled', true);
+        $('#add-item').prop('disabled', true);
+        $('#items-tbody').html(`<tr><td colspan="6"><span class="text-info"><i class="bx bx-loader bx-spin me-1"></i>Loading invoice items...</span></td></tr>`);
+
+        $.get(url)
+            .done(function(items) {
+                $('#items-tbody').empty();
+                itemCounter = 0;
+                items.forEach(function(item) {
+                    appendInvoiceItemRow(item);
                 });
                 calculateTotals();
-                updateNoItemsMessage();
-            },
-            error: function() {
+            })
+            .fail(function() {
                 Swal.fire('Error', 'Failed to load invoice items', 'error');
-            }
-        });
+                $('#items-tbody').empty();
+                itemCounter = 0;
+            })
+            .always(function() {
+                $('#reference_invoice_id').prop('disabled', false);
+                $('#add-item').prop('disabled', false);
+            });
     }
 
-    function addItemRow(item = null, hasVat = false) {
-        const template = document.getElementById('item-template').innerHTML;
-        const newRow = template.replace(/INDEX/g, itemCounter);
-        $('#items-container').append(newRow);
-        
-        const $newRow = $('#items-container .item-row').last();
-        $newRow.attr('data-item-index', itemCounter);
-
-        if (item) {
-            $newRow.find('.item-name').val(item.item_name);
-            $newRow.find('.item-inventory-id').val(item.inventory_item_id);
-            $newRow.find('.item-quantity').val(item.quantity);
-            $newRow.find('.item-unit-price').val(item.unit_price);
-            $newRow.find('.item-vat-type').val(item.vat_type || 'inclusive');
-            $newRow.find('.item-vat-rate').val(item.vat_rate || 0);
-            $newRow.find('.item-discount-type').val(item.discount_type || 'none');
-            $newRow.find('.item-discount-rate').val(item.discount_rate || 0);
-            
-            // Show/hide VAT rate column based on whether the item has VAT
-            if (item.vat_type === 'no_vat' || item.vat_rate == 0) {
-                $newRow.find('.vat-rate-column').hide();
-            } else {
-                $newRow.find('.vat-rate-column').show();
-            }
-        } else {
-            // For manually added items (should not happen in credit notes)
-            $newRow.find('.item-vat-type').val('inclusive');
-            $newRow.find('.item-vat-rate').val(0);
-            $newRow.find('.item-discount-type').val('none');
-            $newRow.find('.item-discount-rate').val(0);
-        }
-
-        // Make all inputs readonly for credit notes but keep selects enabled for form submission
-        $newRow.find('input').prop('readonly', true);
-        $newRow.find('select').prop('disabled', false); // Keep selects enabled for form submission
-
-        calculateLineTotal($newRow);
-        itemCounter++;
-        updateNoItemsMessage();
-    }
-
-    function calculateLineTotal(row) {
-        const quantity = parseFloat(row.find('.item-quantity').val()) || 0;
-        const unitPrice = parseFloat(row.find('.item-unit-price').val()) || 0;
-        const vatType = row.find('.item-vat-type').val();
-        const vatRate = parseFloat(row.find('.item-vat-rate').val()) || 0;
-        const discountType = row.find('.item-discount-type').val();
-        const discountRate = parseFloat(row.find('.item-discount-rate').val()) || 0;
+    function appendInvoiceItemRow(item) {
+        // Compute line total according to current VAT settings
+        const quantity = parseFloat(item.quantity) || 0;
+        const unitPrice = parseFloat(item.unit_price) || 0;
+        const vatType = item.vat_type || 'no_vat';
+        const vatRate = parseFloat(item.vat_rate) || 0;
 
         let subtotal = quantity * unitPrice;
-        let discountAmount = 0;
-
-        // Calculate discount
-        if (discountType === 'percentage') {
-            discountAmount = subtotal * (discountRate / 100);
-        } else if (discountType === 'fixed') {
-            discountAmount = discountRate;
-        }
-
-        subtotal -= discountAmount;
-
-        // Calculate VAT
         let vatAmount = 0;
-        if (vatType === 'exclusive') {
-            vatAmount = subtotal * (vatRate / 100);
-        } else if (vatType === 'inclusive') {
-            vatAmount = subtotal - (subtotal / (1 + (vatRate / 100)));
-        } else if (vatType === 'no_vat') {
-            vatAmount = 0;
+        let lineTotal = 0;
+        if (vatType === 'no_vat') { vatAmount = 0; lineTotal = subtotal; }
+        else if (vatType === 'exclusive') { vatAmount = subtotal * (vatRate / 100); lineTotal = subtotal + vatAmount; }
+        else { vatAmount = subtotal * (vatRate / (100 + vatRate)); lineTotal = subtotal; }
+
+        const row = `
+            <tr>
+                <td>
+                    <input type="hidden" name="items[${itemCounter}][linked_invoice_line_id]" value="${item.id}">
+                    <input type="hidden" name="items[${itemCounter}][inventory_item_id]" value="${item.inventory_item_id || ''}">
+                    <input type="hidden" name="items[${itemCounter}][item_name]" value="${item.item_name || ''}">
+                    <input type="hidden" name="items[${itemCounter}][item_code]" value="${item.item_code || ''}">
+                    <input type="hidden" name="items[${itemCounter}][unit_of_measure]" value="${item.unit_of_measure || ''}">
+                    <input type="hidden" name="items[${itemCounter}][vat_type]" value="${vatType}">
+                    <input type="hidden" name="items[${itemCounter}][vat_rate]" value="${vatRate}">
+                    <div class="fw-bold">${item.item_name || ''}</div>
+                    <small class="text-muted">${item.item_code || ''}</small>
+                </td>
+                <td>
+                    <input type="number" class="form-control item-quantity" name="items[${itemCounter}][quantity]" value="${quantity}" step="0.01" min="0.01" data-row="${itemCounter}">
+                </td>
+                <td>
+                    <input type="number" class="form-control item-price" name="items[${itemCounter}][unit_price]" value="${unitPrice}" step="0.01" min="0" data-row="${itemCounter}">
+                </td>
+                <td>
+                    <small class="text-muted">${vatType === 'no_vat' ? 'No VAT' : (vatRate + '%')}</small>
+                </td>
+                <td>
+                    <span class="item-total">${lineTotal.toFixed(2)}</span>
+                </td>
+                <td>
+                    <button type="button" class="btn btn-outline-danger btn-sm remove-item"><i class="bx bx-trash"></i></button>
+                </td>
+            </tr>`;
+
+        $('#items-tbody').append(row);
+        itemCounter++;
+    }
+
+    $('#add-item').click(function() {
+        $('#itemModal').modal('show');
+        resetModalForm();
+    });
+
+    $('#modal_item_id').change(function() {
+        const selected = $(this).find('option:selected');
+        if (selected.val()) {
+            $('#modal_unit_price').val(selected.data('price'));
+            $('#modal_vat_rate').val(selected.data('vat-rate'));
+            $('#modal_vat_type').val(selected.data('vat-type'));
+            const stock = selected.data('stock');
+            $('#modal_quantity').attr('max', stock);
+            if (stock <= 0) {
+                alert(`Warning: ${selected.data('name')} is out of stock!`);
+            } else if (stock <= 10) {
+                alert(`Warning: ${selected.data('name')} has low stock (${stock} available)`);
+            }
+            calculateModalLineTotal();
+        }
+    });
+
+    $('#modal_quantity, #modal_unit_price, #modal_vat_rate, #modal_vat_type').on('input change', function() {
+        calculateModalLineTotal();
+    });
+
+    $('#add-item-btn').click(function() { addItemToTable(); });
+
+    $(document).on('click', '.remove-item', function() {
+        $(this).closest('tr').remove();
+        calculateTotals();
+    });
+
+    $(document).on('input', '.item-quantity, .item-price', function() {
+        const row = $(this).data('row');
+        if (row !== undefined) { updateRowTotal(row); }
+        calculateTotals();
+    });
+
+    $('#discount_amount').on('input', function() { calculateTotals(); });
+
+    $('#credit-note-form').submit(function(e) {
+        e.preventDefault();
+        if ($('#items-tbody tr').length === 0) {
+            Swal.fire('Error', 'Please add at least one item', 'error');
+            return;
+        }
+        const formData = new FormData(this);
+        const submitBtn = $('#submit-btn');
+        submitBtn.prop('disabled', true).html('<i class="spinner-border spinner-border-sm me-1"></i>Creating...');
+
+        $.ajax({
+            url: this.action,
+            type: 'POST',
+            data: formData,
+            processData: false,
+            contentType: false,
+            success: function(response) {
+                if (response.success) {
+                    Swal.fire({ title: 'Success', text: response.message || 'Credit note created successfully!', icon: 'success' }).then(() => {
+                        if (response.redirect_url) { window.location.href = response.redirect_url; }
+                        else { window.location.href = '{{ route('sales.credit-notes.index') }}'; }
+                    });
+                } else {
+                    Swal.fire('Error', response.message || 'Failed to create credit note', 'error');
+                }
+            },
+            error: function(xhr) {
+                if (xhr.status === 422) {
+                    const errors = xhr.responseJSON?.errors;
+                    displayValidationErrors(errors);
+                    Swal.fire('Validation Error', 'Please check the form for errors', 'error');
+                } else {
+                    Swal.fire('Error', 'Something went wrong. Please try again.', 'error');
+                }
+            },
+            complete: function() {
+                submitBtn.prop('disabled', false).html('<i class="bx bx-check me-1"></i>Create Credit Note');
+            }
+        });
+    });
+
+    function resetModalForm() {
+        $('#modal_item_id').val('').trigger('change');
+        $('#modal_quantity').val(1);
+        $('#modal_unit_price').val('');
+        $('#modal_vat_rate').val(18);
+        $('#modal_vat_type').val('inclusive');
+        $('#modal_return_condition').val('');
+        $('#modal_notes').val('');
+        $('#modal-line-total').text('0.00');
+    }
+
+    function calculateModalLineTotal() {
+        const quantity = parseFloat($('#modal_quantity').val()) || 0;
+        const unitPrice = parseFloat($('#modal_unit_price').val()) || 0;
+        const vatRate = parseFloat($('#modal_vat_rate').val()) || 0;
+        const vatType = $('#modal_vat_type').val();
+
+        let subtotal = quantity * unitPrice;
+
+        let vatAmount = 0;
+        let lineTotal = 0;
+        if (vatType === 'no_vat') { vatAmount = 0; lineTotal = subtotal; }
+        else if (vatType === 'exclusive') { vatAmount = subtotal * (vatRate / 100); lineTotal = subtotal + vatAmount; }
+        else { vatAmount = subtotal * (vatRate / (100 + vatRate)); lineTotal = subtotal; }
+
+        $('#modal-line-total').text(lineTotal.toFixed(2));
+    }
+
+    function addItemToTable() {
+        const itemId = $('#modal_item_id').val();
+        const selected = $('#modal_item_id option:selected');
+        const itemName = selected.data('name');
+        const itemCode = selected.data('code');
+        const quantity = parseFloat($('#modal_quantity').val()) || 0;
+        const unitPrice = parseFloat($('#modal_unit_price').val()) || 0;
+        const vatRate = parseFloat($('#modal_vat_rate').val()) || 0;
+        const vatType = $('#modal_vat_type').val();
+        const notes = $('#modal_notes').val();
+        const returnCondition = $('#modal_return_condition').val();
+
+        if (!itemId || quantity <= 0 || unitPrice < 0) {
+            Swal.fire('Error', 'Please fill in all required fields correctly', 'error');
+            return;
         }
 
-        const lineTotal = subtotal + vatAmount;
+        const availableStock = selected.data('stock');
+        if ($('#return_to_stock').is(':checked') && quantity > availableStock) {
+            Swal.fire('Error', `Insufficient stock to return for ${itemName}. Available: ${availableStock}, Requested: ${quantity}`, 'error');
+            return;
+        }
 
-        row.find('.item-line-total').val('TZS ' + lineTotal.toFixed(2));
-        row.find('.item-vat-amount').val('TZS ' + vatAmount.toFixed(2));
+        // Compute total similar to modal
+        let subtotal = quantity * unitPrice;
+        let vatAmount = 0; let lineTotal = 0;
+        if (vatType === 'no_vat') { vatAmount = 0; lineTotal = subtotal; }
+        else if (vatType === 'exclusive') { vatAmount = subtotal * (vatRate / 100); lineTotal = subtotal + vatAmount; }
+        else { vatAmount = subtotal * (vatRate / (100 + vatRate)); lineTotal = subtotal; }
+
+        const row = `
+            <tr>
+                <td>
+                    <input type="hidden" name="items[${itemCounter}][inventory_item_id]" value="${itemId}">
+                    <input type="hidden" name="items[${itemCounter}][item_name]" value="${itemName}">
+                    <input type="hidden" name="items[${itemCounter}][item_code]" value="${itemCode}">
+                    <input type="hidden" name="items[${itemCounter}][unit_of_measure]" value="${selected.data('unit') || ''}">
+                    <input type="hidden" name="items[${itemCounter}][vat_type]" value="${vatType}">
+                    <input type="hidden" name="items[${itemCounter}][vat_rate]" value="${vatRate}">
+                    <input type="hidden" name="items[${itemCounter}][notes]" value="${notes}">
+                    <input type="hidden" name="items[${itemCounter}][return_condition]" value="${returnCondition}">
+                    <div class="fw-bold">${itemName}</div>
+                    <small class="text-muted">${itemCode || ''}</small>
+                </td>
+                <td>
+                    <input type="number" class="form-control item-quantity" name="items[${itemCounter}][quantity]" value="${quantity}" step="0.01" min="0.01" data-row="${itemCounter}">
+                </td>
+                <td>
+                    <input type="number" class="form-control item-price" name="items[${itemCounter}][unit_price]" value="${unitPrice}" step="0.01" min="0" data-row="${itemCounter}">
+                </td>
+                <td>
+                    <small class="text-muted">${vatType === 'no_vat' ? 'No VAT' : (vatRate + '%')}</small>
+                </td>
+
+                <td>
+                    <span class="item-total">${lineTotal.toFixed(2)}</span>
+                </td>
+                <td>
+                    <button type="button" class="btn btn-outline-danger btn-sm remove-item"><i class="bx bx-trash"></i></button>
+                </td>
+            </tr>`;
+
+        $('#items-tbody').append(row);
+        $('#itemModal').modal('hide');
+        itemCounter++;
+        calculateTotals();
+    }
+
+    function updateRowTotal(row) {
+        const quantity = parseFloat($(`input[name="items[${row}][quantity]"]`).val()) || 0;
+        const unitPrice = parseFloat($(`input[name="items[${row}][unit_price]"]`).val()) || 0;
+        const vatType = $(`input[name="items[${row}][vat_type]"]`).val();
+        const vatRate = parseFloat($(this).find('input[name*="[vat_rate]"]').val()) || 0;
+
+        let subtotal = quantity * unitPrice;
+
+        let vatAmount = 0; let lineTotal = 0;
+        if (vatType === 'no_vat') { vatAmount = 0; lineTotal = subtotal; }
+        else if (vatType === 'exclusive') { vatAmount = subtotal * (vatRate / 100); lineTotal = subtotal + vatAmount; }
+        else { vatAmount = subtotal * (vatRate / (100 + vatRate)); lineTotal = subtotal; }
+
+        $(`.item-total`).eq(row).text(lineTotal.toFixed(2));
     }
 
     function calculateTotals() {
         let subtotal = 0;
         let vatAmount = 0;
-        let discountAmount = 0;
 
-        $('.item-row').each(function() {
+        $('#items-tbody tr').each(function(index) {
             const quantity = parseFloat($(this).find('.item-quantity').val()) || 0;
-            const unitPrice = parseFloat($(this).find('.item-unit-price').val()) || 0;
-            const vatType = $(this).find('.item-vat-type').val();
-            const vatRate = parseFloat($(this).find('.item-vat-rate').val()) || 0;
-            const discountType = $(this).find('.item-discount-type').val();
-            const discountRate = parseFloat($(this).find('.item-discount-rate').val()) || 0;
+            const unitPrice = parseFloat($(this).find('.item-price').val()) || 0;
+            const vatType = $(this).find('input[name*="[vat_type]"]').val();
+            const vatRate = parseFloat($(this).find('input[name*="[vat_rate]"]').val()) || 0;
 
-            let lineSubtotal = quantity * unitPrice;
-            let lineDiscount = 0;
+            let rowSubtotal = quantity * unitPrice;
 
-            if (discountType === 'percentage') {
-                lineDiscount = lineSubtotal * (discountRate / 100);
-            } else if (discountType === 'fixed') {
-                lineDiscount = discountRate;
-            }
+            let rowVatAmount = 0;
+            if (vatType === 'exclusive') rowVatAmount = rowSubtotal * (vatRate / 100);
+            if (vatType === 'inclusive') rowVatAmount = rowSubtotal * (vatRate / (100 + vatRate));
 
-            lineSubtotal -= lineDiscount;
-            subtotal += lineSubtotal;
-            discountAmount += lineDiscount;
-
-            let lineVat = 0;
-            if (vatType === 'exclusive') {
-                lineVat = lineSubtotal * (vatRate / 100);
-            } else if (vatType === 'inclusive') {
-                lineVat = lineSubtotal - (lineSubtotal / (1 + (vatRate / 100)));
-            } else if (vatType === 'no_vat') {
-                lineVat = 0;
-            }
-            vatAmount += lineVat;
+            subtotal += rowSubtotal;
+            vatAmount += rowVatAmount;
         });
 
-        const total = subtotal + vatAmount;
+        const invoiceLevelDiscount = parseFloat($('#discount_amount').val()) || 0;
+        const totalAmount = subtotal + vatAmount - invoiceLevelDiscount;
 
-        $('#subtotal').text('TZS ' + subtotal.toFixed(2));
-        $('#vat_amount').text('TZS ' + vatAmount.toFixed(2));
-        $('#discount_amount').text('TZS ' + discountAmount.toFixed(2));
-        $('#total_amount').text('TZS ' + total.toFixed(2));
+        $('#subtotal').text(subtotal.toFixed(2));
+        $('#subtotal-input').val(subtotal.toFixed(2));
+
+        if (vatAmount > 0) {
+            $('#vat-row').show();
+            $('#vat-amount').text(vatAmount.toFixed(2));
+            $('#vat-amount-input').val(vatAmount.toFixed(2));
+        } else {
+            $('#vat-row').hide();
+        }
+
+        $('#total-amount').text(totalAmount.toFixed(2));
+        $('#total-amount-input').val(totalAmount.toFixed(2));
     }
 
-    function updateItemIndexes() {
-        $('.item-row').each(function(index) {
-            const $row = $(this);
-            $row.attr('data-item-index', index);
-            
-            // Update all input names
-            $row.find('input, select').each(function() {
-                const name = $(this).attr('name');
-                if (name) {
-                    $(this).attr('name', name.replace(/items\[\d+\]/, `items[${index}]`));
+    function displayValidationErrors(errors) {
+        $('.is-invalid').removeClass('is-invalid');
+        $('.invalid-feedback').text('');
+        if (!errors || typeof errors !== 'object') return;
+        Object.keys(errors).forEach(field => {
+            const input = $(`[name="${field}"]`);
+            if (input.length) {
+                input.addClass('is-invalid');
+                const message = errors[field][0];
+                if (input.siblings('.invalid-feedback').length) {
+                    input.siblings('.invalid-feedback').text(message);
                 }
-            });
-        });
-        itemCounter = $('.item-row').length;
-    }
-
-    function clearItems() {
-        $('#items-container').empty();
-        itemCounter = 0;
-        updateNoItemsMessage();
-    }
-
-    function updateNoItemsMessage() {
-        const hasItems = $('.item-row').length > 0;
-        $('#no-items-message').toggle(!hasItems);
-    }
-
-    function generatePreview() {
-        let previewHtml = `
-            <div class="row">
-                <div class="col-md-6">
-                    <h6>Credit Note Details</h6>
-                    <table class="table table-sm">
-                        <tr><td><strong>Customer:</strong></td><td>${$('#customer_id option:selected').text()}</td></tr>
-                        <tr><td><strong>Invoice:</strong></td><td>${$('#sales_invoice_id option:selected').text()}</td></tr>
-                        <tr><td><strong>Date:</strong></td><td>${$('#credit_note_date').val()}</td></tr>
-                        <tr><td><strong>Type:</strong></td><td>${$('#type option:selected').text()}</td></tr>
-                        <tr><td><strong>Reason:</strong></td><td>${$('#reason').val()}</td></tr>
-                    </table>
-                </div>
-                <div class="col-md-6">
-                    <h6>Summary</h6>
-                    <table class="table table-sm">
-                        <tr><td>Subtotal:</td><td>${$('#subtotal').text()}</td></tr>
-                        <tr><td>VAT Amount:</td><td>${$('#vat_amount').text()}</td></tr>
-                        <tr><td>Discount:</td><td>${$('#discount_amount').text()}</td></tr>
-                        <tr class="table-primary"><td><strong>Total:</strong></td><td><strong>${$('#total_amount').text()}</strong></td></tr>
-                    </table>
-                </div>
-            </div>
-        `;
-
-        if ($('.item-row').length > 0) {
-            previewHtml += `
-                <div class="mt-4">
-                    <h6>Items</h6>
-                    <div class="table-responsive">
-                        <table class="table table-sm table-bordered">
-                            <thead>
-                                <tr>
-                                    <th>Item</th>
-                                    <th>Qty</th>
-                                    <th>Unit Price</th>
-                                    <th>Line Total</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-            `;
-
-            $('.item-row').each(function() {
-                const name = $(this).find('.item-name').val();
-                const qty = $(this).find('.item-quantity').val();
-                const price = $(this).find('.item-unit-price').val();
-                const total = $(this).find('.item-line-total').val();
-                
-                previewHtml += `
-                    <tr>
-                        <td>${name}</td>
-                        <td>${qty}</td>
-                        <td>TZS ${parseFloat(price).toFixed(2)}</td>
-                        <td>${total}</td>
-                    </tr>
-                `;
-            });
-
-            previewHtml += `
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
-            `;
-        }
-
-        $('#preview-content').html(previewHtml);
-        $('#previewModal').modal('show');
-    }
-
-    // Form validation
-    $('#credit-note-form').submit(function(e) {
-        e.preventDefault();
-        
-        console.log('Form submission started');
-        
-        if ($('.item-row').length === 0) {
-            Swal.fire('Error', 'Please select a customer and invoice to load items', 'error');
-            return;
-        }
-
-        // Validate required fields
-        const requiredFields = ['customer_id', 'sales_invoice_id', 'credit_note_date', 'type', 'reason'];
-        for (let field of requiredFields) {
-            if (!$(`#${field}`).val()) {
-                Swal.fire('Error', `Please fill in the ${field.replace('_', ' ')} field`, 'error');
-                $(`#${field}`).focus();
-                return;
             }
-        }
+        });
+    }
 
-        console.log('Form validation passed, submitting...');
-        
-        // Debug: Log form data before submission
-        const formData = new FormData(this);
-        console.log('Form data being submitted:');
-        for (let [key, value] of formData.entries()) {
-            console.log(key + ': ' + value);
-        }
-        
-        // Submit form normally since it's working
-        this.submit();
-    });
-
-    // Initialize
-    updateNoItemsMessage();
+    let itemCounter = 0;
 });
 </script>
 @endpush
+@endsection

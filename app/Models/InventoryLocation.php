@@ -16,6 +16,7 @@ class InventoryLocation extends Model
         'manager_id',
         'is_active',
         'branch_id',
+        'company_id',
         'created_by',
     ];
 
@@ -35,6 +36,11 @@ class InventoryLocation extends Model
     public function branch()
     {
         return $this->belongsTo(Branch::class);
+    }
+
+    public function company()
+    {
+        return $this->belongsTo(Company::class);
     }
 
     public function creator()

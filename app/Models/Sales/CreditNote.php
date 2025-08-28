@@ -25,21 +25,42 @@ class CreditNote extends Model
     protected $fillable = [
         'credit_note_number',
         'sales_invoice_id',
+        'reference_invoice_id',
         'customer_id',
         'credit_note_date',
         'status',
         'type',
+        'reason_code',
+        'reason',
+        'notes',
+        'terms_conditions',
+        'refund_now',
+        'return_to_stock',
+        'restocking_fee_percentage',
+        'restocking_fee_amount',
+        'restocking_fee_vat',
+        'currency',
+        'exchange_rate',
+        'fx_gain_loss',
+        'reference_document',
+        'warehouse_id',
+        'approval_notes',
+        'submitted_at',
+        'submitted_by',
+        'tax_calculation_details',
+        'posting_details',
+        'document_series',
         'subtotal',
         'vat_amount',
         'discount_amount',
         'total_amount',
+        'original_amount',
+        'net_credit_amount',
+        'gross_credit_amount',
         'applied_amount',
         'remaining_amount',
         'vat_rate',
         'vat_type',
-        'reason',
-        'notes',
-        'terms_conditions',
         'branch_id',
         'company_id',
         'created_by',
@@ -50,14 +71,27 @@ class CreditNote extends Model
 
     protected $casts = [
         'credit_note_date' => 'date',
+        'refund_now' => 'boolean',
+        'return_to_stock' => 'boolean',
+        'restocking_fee_percentage' => 'decimal:2',
+        'restocking_fee_amount' => 'decimal:2',
+        'restocking_fee_vat' => 'decimal:2',
+        'exchange_rate' => 'decimal:6',
+        'fx_gain_loss' => 'decimal:2',
+        'submitted_at' => 'datetime',
+        'approved_at' => 'datetime',
+        'tax_calculation_details' => 'array',
+        'posting_details' => 'array',
         'subtotal' => 'decimal:2',
         'vat_amount' => 'decimal:2',
         'discount_amount' => 'decimal:2',
         'total_amount' => 'decimal:2',
+        'original_amount' => 'decimal:2',
+        'net_credit_amount' => 'decimal:2',
+        'gross_credit_amount' => 'decimal:2',
         'applied_amount' => 'decimal:2',
         'remaining_amount' => 'decimal:2',
         'vat_rate' => 'decimal:2',
-        'approved_at' => 'datetime',
     ];
 
     protected $dates = ['deleted_at'];
@@ -145,6 +179,26 @@ class CreditNote extends Model
             ->where('transaction_type', 'credit_note');
     }
 
+    public function applications(): HasMany
+    {
+        return $this->hasMany(CreditNoteApplication::class);
+    }
+
+    public function referenceInvoice(): BelongsTo
+    {
+        return $this->belongsTo(SalesInvoice::class, 'reference_invoice_id');
+    }
+
+    public function warehouse(): BelongsTo
+    {
+        return $this->belongsTo(\App\Models\InventoryLocation::class, 'warehouse_id');
+    }
+
+    public function submittedBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'submitted_by');
+    }
+
     /**
      * Accessors
      */
@@ -226,12 +280,80 @@ class CreditNote extends Model
         $this->glTransactions()->delete();
 
         $transactions = [];
+        $postingDetails = [];
+
+        // Scenario-based posting logic
+        switch ($this->type) {
+            case 'return':
+                $transactions = $this->createReturnTransactions($user);
+                break;
+            case 'discount':
+            case 'price_adjustment':
+                $transactions = $this->createDiscountTransactions($user);
+                break;
+            case 'overbilling':
+            case 'duplicate_billing':
+                $transactions = $this->createOverbillingTransactions($user);
+                break;
+            case 'service_adjustment':
+                $transactions = $this->createServiceAdjustmentTransactions($user);
+                break;
+            case 'post_invoice_discount':
+                $transactions = $this->createPostInvoiceDiscountTransactions($user);
+                break;
+            case 'refund':
+                $transactions = $this->createRefundTransactions($user);
+                break;
+            case 'restocking_fee':
+                $transactions = $this->createRestockingFeeTransactions($user);
+                break;
+            case 'scrap_writeoff':
+                $transactions = $this->createScrapWriteoffTransactions($user);
+                break;
+            case 'advance_refund':
+                $transactions = $this->createAdvanceRefundTransactions($user);
+                break;
+            case 'fx_adjustment':
+                $transactions = $this->createFxAdjustmentTransactions($user);
+                break;
+            default:
+                $transactions = $this->createGenericTransactions($user);
+        }
+
+        // Add restocking fee if applicable
+        if ($this->restocking_fee_amount > 0) {
+            $restockingTransactions = $this->createRestockingFeeTransactions($user);
+            $transactions = array_merge($transactions, $restockingTransactions);
+        }
+
+        // Create all transactions
+        foreach ($transactions as $transaction) {
+            GlTransaction::create($transaction);
+        }
+
+        // Store posting details for audit
+        $this->update([
+            'posting_details' => [
+                'scenario' => $this->type,
+                'transactions_count' => count($transactions),
+                'posting_date' => now()->toDateTimeString(),
+                'user_id' => $user->id,
+            ]
+        ]);
+    }
+
+    /**
+     * Create transactions for goods return scenario
+     */
+    private function createReturnTransactions($user)
+    {
+        $transactions = [];
 
         // 1. Credit Trade Receivables (Customer) - Reduce customer debt
         $transactions[] = [
             'chart_account_id' => $this->getCustomerReceivableAccountId(),
             'customer_id' => $this->customer_id,
-            'amount' => $this->total_amount,
+            'amount' => $this->gross_credit_amount ?: $this->total_amount,
             'nature' => 'credit',
             'transaction_id' => $this->id,
             'transaction_type' => 'credit_note',
@@ -242,11 +364,10 @@ class CreditNote extends Model
         ];
 
         // 2. Debit Sales Returns/Allowances - Record the return
-        $netCreditAmount = $this->subtotal - $this->discount_amount;
         $transactions[] = [
             'chart_account_id' => $this->getSalesReturnsAccountId(),
             'customer_id' => $this->customer_id,
-            'amount' => $netCreditAmount,
+            'amount' => $this->net_credit_amount ?: ($this->subtotal - $this->discount_amount),
             'nature' => 'debit',
             'transaction_id' => $this->id,
             'transaction_type' => 'credit_note',
@@ -256,47 +377,171 @@ class CreditNote extends Model
             'user_id' => $user->id,
         ];
 
-        // 3. Debit VAT Account (if VAT amount > 0) - Reduce VAT liability
+        // 3. Debit VAT Account - Reduce VAT liability
         if ($this->vat_amount > 0) {
             $transactions[] = [
-                'chart_account_id' => $this->getVatAccountId(),
+                'chart_account_id' => $this->getVatOutputAccountId(),
                 'customer_id' => $this->customer_id,
                 'amount' => $this->vat_amount,
                 'nature' => 'debit',
                 'transaction_id' => $this->id,
                 'transaction_type' => 'credit_note',
                 'date' => $this->credit_note_date,
-                'description' => "VAT Reduction - Credit Note #{$this->credit_note_number}",
+                'description' => "VAT Output - Credit Note #{$this->credit_note_number}",
                 'branch_id' => $this->branch_id,
                 'user_id' => $user->id,
             ];
         }
 
-        // 4. Debit Withholding Tax Account (if withholding tax amount > 0) - Reduce WHT liability
-        $withholdingTaxAmount = $this->calculateWithholdingTaxAmount();
-        if ($withholdingTaxAmount > 0) {
+        // 4. Inventory and COGS reversal (if return to stock)
+        if ($this->return_to_stock) {
+            $inventoryReturnAmount = $this->calculateInventoryReturnAmount();
+            if ($inventoryReturnAmount > 0) {
             $transactions[] = [
-                'chart_account_id' => $this->getWithholdingTaxAccountId(),
+                    'chart_account_id' => $this->getInventoryAccountId(),
                 'customer_id' => $this->customer_id,
-                'amount' => $withholdingTaxAmount,
+                    'amount' => $inventoryReturnAmount,
                 'nature' => 'debit',
                 'transaction_id' => $this->id,
                 'transaction_type' => 'credit_note',
                 'date' => $this->credit_note_date,
-                'description' => "Withholding Tax Reduction - Credit Note #{$this->credit_note_number}",
+                    'description' => "Inventory Return - Credit Note #{$this->credit_note_number}",
+                    'branch_id' => $this->branch_id,
+                    'user_id' => $user->id,
+                ];
+
+                $transactions[] = [
+                    'chart_account_id' => $this->getCogsAccountId(),
+                    'customer_id' => $this->customer_id,
+                    'amount' => $inventoryReturnAmount,
+                    'nature' => 'credit',
+                    'transaction_id' => $this->id,
+                    'transaction_type' => 'credit_note',
+                    'date' => $this->credit_note_date,
+                    'description' => "COGS Reversal - Credit Note #{$this->credit_note_number}",
+                'branch_id' => $this->branch_id,
+                'user_id' => $user->id,
+            ];
+            }
+        }
+
+        return $transactions;
+    }
+
+    /**
+     * Create transactions for discount/allowance scenario
+     */
+    private function createDiscountTransactions($user)
+    {
+        $transactions = [];
+
+        // 1. Credit Trade Receivables (Customer)
+            $transactions[] = [
+            'chart_account_id' => $this->getCustomerReceivableAccountId(),
+                'customer_id' => $this->customer_id,
+            'amount' => $this->gross_credit_amount ?: $this->total_amount,
+                'nature' => 'credit',
+            'transaction_id' => $this->id,
+            'transaction_type' => 'credit_note',
+            'date' => $this->credit_note_date,
+            'description' => "Credit Note #{$this->credit_note_number} - {$this->customer->name}",
+            'branch_id' => $this->branch_id,
+            'user_id' => $user->id,
+        ];
+
+        // 2. Debit Sales Allowances
+        $transactions[] = [
+            'chart_account_id' => $this->getSalesAllowancesAccountId(),
+            'customer_id' => $this->customer_id,
+            'amount' => $this->net_credit_amount ?: ($this->subtotal - $this->discount_amount),
+            'nature' => 'debit',
+            'transaction_id' => $this->id,
+            'transaction_type' => 'credit_note',
+            'date' => $this->credit_note_date,
+            'description' => "Sales Allowances - Credit Note #{$this->credit_note_number}",
+            'branch_id' => $this->branch_id,
+            'user_id' => $user->id,
+        ];
+
+        // 3. Debit VAT Account
+        if ($this->vat_amount > 0) {
+            $transactions[] = [
+                'chart_account_id' => $this->getVatOutputAccountId(),
+                'customer_id' => $this->customer_id,
+                'amount' => $this->vat_amount,
+                'nature' => 'debit',
+                'transaction_id' => $this->id,
+                'transaction_type' => 'credit_note',
+                'date' => $this->credit_note_date,
+                'description' => "VAT Output - Credit Note #{$this->credit_note_number}",
                 'branch_id' => $this->branch_id,
                 'user_id' => $user->id,
             ];
         }
 
-        // 5. Credit Inventory (if items are returned) - Restore inventory
-        $inventoryAmount = $this->calculateInventoryReturnAmount();
-        if ($inventoryAmount > 0) {
+        return $transactions;
+    }
+
+    /**
+     * Create transactions for overbilling/duplicate billing scenario
+     */
+    private function createOverbillingTransactions($user)
+    {
+        $transactions = [];
+
+        // 1. Credit Trade Receivables (Customer)
+        $transactions[] = [
+            'chart_account_id' => $this->getCustomerReceivableAccountId(),
+            'customer_id' => $this->customer_id,
+            'amount' => $this->gross_credit_amount ?: $this->total_amount,
+            'nature' => 'credit',
+            'transaction_id' => $this->id,
+            'transaction_type' => 'credit_note',
+            'date' => $this->credit_note_date,
+            'description' => "Credit Note #{$this->credit_note_number} - {$this->customer->name}",
+            'branch_id' => $this->branch_id,
+            'user_id' => $user->id,
+        ];
+
+        // 2. Debit Sales Returns (full reversal)
+        $transactions[] = [
+            'chart_account_id' => $this->getSalesReturnsAccountId(),
+            'customer_id' => $this->customer_id,
+            'amount' => $this->net_credit_amount ?: ($this->subtotal - $this->discount_amount),
+            'nature' => 'debit',
+            'transaction_id' => $this->id,
+            'transaction_type' => 'credit_note',
+            'date' => $this->credit_note_date,
+            'description' => "Sales Reversal - Credit Note #{$this->credit_note_number}",
+            'branch_id' => $this->branch_id,
+            'user_id' => $user->id,
+        ];
+
+        // 3. Debit VAT Account
+        if ($this->vat_amount > 0) {
             $transactions[] = [
-                'chart_account_id' => $this->getInventoryAccountId(),
+                'chart_account_id' => $this->getVatOutputAccountId(),
                 'customer_id' => $this->customer_id,
-                'amount' => $inventoryAmount,
-                'nature' => 'credit',
+                'amount' => $this->vat_amount,
+                'nature' => 'debit',
+                'transaction_id' => $this->id,
+                'transaction_type' => 'credit_note',
+                'date' => $this->credit_note_date,
+                'description' => "VAT Output - Credit Note #{$this->credit_note_number}",
+                'branch_id' => $this->branch_id,
+                'user_id' => $user->id,
+            ];
+        }
+
+        // 4. Inventory and COGS reversal (if goods were actually returned)
+        if ($this->return_to_stock) {
+            $inventoryReturnAmount = $this->calculateInventoryReturnAmount();
+            if ($inventoryReturnAmount > 0) {
+                $transactions[] = [
+                    'chart_account_id' => $this->getInventoryAccountId(),
+                    'customer_id' => $this->customer_id,
+                    'amount' => $inventoryReturnAmount,
+                    'nature' => 'debit',
                 'transaction_id' => $this->id,
                 'transaction_type' => 'credit_note',
                 'date' => $this->credit_note_date,
@@ -305,12 +550,297 @@ class CreditNote extends Model
                 'user_id' => $user->id,
             ];
 
-            // 6. Debit Cost of Goods Sold - Reverse COGS
             $transactions[] = [
-                'chart_account_id' => $this->getCostAccountId(),
+                    'chart_account_id' => $this->getCogsAccountId(),
                 'customer_id' => $this->customer_id,
-                'amount' => $inventoryAmount,
+                    'amount' => $inventoryReturnAmount,
+                    'nature' => 'credit',
+                    'transaction_id' => $this->id,
+                    'transaction_type' => 'credit_note',
+                    'date' => $this->credit_note_date,
+                    'description' => "COGS Reversal - Credit Note #{$this->credit_note_number}",
+                    'branch_id' => $this->branch_id,
+                    'user_id' => $user->id,
+                ];
+            }
+        }
+
+        return $transactions;
+    }
+
+    /**
+     * Create transactions for service adjustment scenario
+     */
+    private function createServiceAdjustmentTransactions($user)
+    {
+        $transactions = [];
+
+        // 1. Credit Trade Receivables (Customer)
+        $transactions[] = [
+            'chart_account_id' => $this->getCustomerReceivableAccountId(),
+            'customer_id' => $this->customer_id,
+            'amount' => $this->gross_credit_amount ?: $this->total_amount,
+            'nature' => 'credit',
+            'transaction_id' => $this->id,
+            'transaction_type' => 'credit_note',
+            'date' => $this->credit_note_date,
+            'description' => "Credit Note #{$this->credit_note_number} - {$this->customer->name}",
+            'branch_id' => $this->branch_id,
+            'user_id' => $user->id,
+        ];
+
+        // 2. Debit Sales Returns (no inventory movement)
+        $transactions[] = [
+            'chart_account_id' => $this->getSalesReturnsAccountId(),
+            'customer_id' => $this->customer_id,
+            'amount' => $this->net_credit_amount ?: ($this->subtotal - $this->discount_amount),
                 'nature' => 'debit',
+            'transaction_id' => $this->id,
+            'transaction_type' => 'credit_note',
+            'date' => $this->credit_note_date,
+            'description' => "Service Adjustment - Credit Note #{$this->credit_note_number}",
+            'branch_id' => $this->branch_id,
+            'user_id' => $user->id,
+        ];
+
+        // 3. Debit VAT Account
+        if ($this->vat_amount > 0) {
+            $transactions[] = [
+                'chart_account_id' => $this->getVatOutputAccountId(),
+                'customer_id' => $this->customer_id,
+                'amount' => $this->vat_amount,
+                'nature' => 'debit',
+                'transaction_id' => $this->id,
+                'transaction_type' => 'credit_note',
+                'date' => $this->credit_note_date,
+                'description' => "VAT Output - Credit Note #{$this->credit_note_number}",
+                'branch_id' => $this->branch_id,
+                'user_id' => $user->id,
+            ];
+        }
+
+        return $transactions;
+    }
+
+    /**
+     * Create transactions for post-invoice discount scenario
+     */
+    private function createPostInvoiceDiscountTransactions($user)
+    {
+        return $this->createDiscountTransactions($user);
+    }
+
+    /**
+     * Create transactions for refund scenario
+     */
+    private function createRefundTransactions($user)
+    {
+        $transactions = [];
+
+        // 1. Credit Trade Receivables (Customer)
+        $transactions[] = [
+            'chart_account_id' => $this->getCustomerReceivableAccountId(),
+            'customer_id' => $this->customer_id,
+            'amount' => $this->gross_credit_amount ?: $this->total_amount,
+            'nature' => 'credit',
+            'transaction_id' => $this->id,
+            'transaction_type' => 'credit_note',
+            'date' => $this->credit_note_date,
+            'description' => "Credit Note #{$this->credit_note_number} - {$this->customer->name}",
+            'branch_id' => $this->branch_id,
+            'user_id' => $user->id,
+        ];
+
+        // 2. Debit Sales Returns
+        $transactions[] = [
+            'chart_account_id' => $this->getSalesReturnsAccountId(),
+            'customer_id' => $this->customer_id,
+            'amount' => $this->net_credit_amount ?: ($this->subtotal - $this->discount_amount),
+            'nature' => 'debit',
+            'transaction_id' => $this->id,
+            'transaction_type' => 'credit_note',
+            'date' => $this->credit_note_date,
+            'description' => "Refund - Credit Note #{$this->credit_note_number}",
+            'branch_id' => $this->branch_id,
+            'user_id' => $user->id,
+        ];
+
+        // 3. Debit VAT Account
+        if ($this->vat_amount > 0) {
+            $transactions[] = [
+                'chart_account_id' => $this->getVatOutputAccountId(),
+                'customer_id' => $this->customer_id,
+                'amount' => $this->vat_amount,
+                'nature' => 'debit',
+                'transaction_id' => $this->id,
+                'transaction_type' => 'credit_note',
+                'date' => $this->credit_note_date,
+                'description' => "VAT Output - Credit Note #{$this->credit_note_number}",
+                'branch_id' => $this->branch_id,
+                'user_id' => $user->id,
+            ];
+        }
+
+        // 4. If refund now, create bank transaction
+        if ($this->refund_now) {
+            $transactions[] = [
+                'chart_account_id' => $this->getDefaultBankAccountId(),
+                'customer_id' => $this->customer_id,
+                'amount' => $this->gross_credit_amount ?: $this->total_amount,
+                'nature' => 'credit',
+                'transaction_id' => $this->id,
+                'transaction_type' => 'credit_note_refund',
+                'date' => $this->credit_note_date,
+                'description' => "Refund Payment - Credit Note #{$this->credit_note_number}",
+                'branch_id' => $this->branch_id,
+                'user_id' => $user->id,
+            ];
+
+            $transactions[] = [
+                'chart_account_id' => $this->getCustomerReceivableAccountId(),
+                'customer_id' => $this->customer_id,
+                'amount' => $this->gross_credit_amount ?: $this->total_amount,
+                'nature' => 'debit',
+                'transaction_id' => $this->id,
+                'transaction_type' => 'credit_note_refund',
+                'date' => $this->credit_note_date,
+                'description' => "Refund Payment - Credit Note #{$this->credit_note_number}",
+                'branch_id' => $this->branch_id,
+                'user_id' => $user->id,
+            ];
+        }
+
+        return $transactions;
+    }
+
+    /**
+     * Create transactions for restocking fee scenario
+     */
+    private function createRestockingFeeTransactions($user)
+    {
+        $transactions = [];
+
+        if ($this->restocking_fee_amount > 0) {
+            // 1. Debit Trade Receivables (Customer) - Charge the fee
+            $transactions[] = [
+                'chart_account_id' => $this->getCustomerReceivableAccountId(),
+                'customer_id' => $this->customer_id,
+                'amount' => $this->restocking_fee_amount + $this->restocking_fee_vat,
+                'nature' => 'debit',
+                'transaction_id' => $this->id,
+                'transaction_type' => 'credit_note',
+                'date' => $this->credit_note_date,
+                'description' => "Restocking Fee - Credit Note #{$this->credit_note_number}",
+                'branch_id' => $this->branch_id,
+                'user_id' => $user->id,
+            ];
+
+            // 2. Credit Restocking Fee Income
+            $transactions[] = [
+                'chart_account_id' => $this->getRestockingFeeAccountId(),
+                'customer_id' => $this->customer_id,
+                'amount' => $this->restocking_fee_amount,
+                'nature' => 'credit',
+                'transaction_id' => $this->id,
+                'transaction_type' => 'credit_note',
+                'date' => $this->credit_note_date,
+                'description' => "Restocking Fee Income - Credit Note #{$this->credit_note_number}",
+                'branch_id' => $this->branch_id,
+                'user_id' => $user->id,
+            ];
+
+            // 3. Credit VAT Output (if VAT on restocking fee)
+            if ($this->restocking_fee_vat > 0) {
+                $transactions[] = [
+                    'chart_account_id' => $this->getVatOutputAccountId(),
+                    'customer_id' => $this->customer_id,
+                    'amount' => $this->restocking_fee_vat,
+                    'nature' => 'credit',
+                    'transaction_id' => $this->id,
+                    'transaction_type' => 'credit_note',
+                    'date' => $this->credit_note_date,
+                    'description' => "VAT Output - Restocking Fee - Credit Note #{$this->credit_note_number}",
+                    'branch_id' => $this->branch_id,
+                    'user_id' => $user->id,
+                ];
+            }
+        }
+
+        return $transactions;
+    }
+
+    /**
+     * Create transactions for scrap writeoff scenario
+     */
+    private function createScrapWriteoffTransactions($user)
+    {
+        $transactions = [];
+
+        // 1. Credit Trade Receivables (Customer)
+        $transactions[] = [
+            'chart_account_id' => $this->getCustomerReceivableAccountId(),
+            'customer_id' => $this->customer_id,
+            'amount' => $this->gross_credit_amount ?: $this->total_amount,
+            'nature' => 'credit',
+            'transaction_id' => $this->id,
+            'transaction_type' => 'credit_note',
+            'date' => $this->credit_note_date,
+            'description' => "Credit Note #{$this->credit_note_number} - {$this->customer->name}",
+            'branch_id' => $this->branch_id,
+            'user_id' => $user->id,
+        ];
+
+        // 2. Debit Sales Returns
+        $transactions[] = [
+            'chart_account_id' => $this->getSalesReturnsAccountId(),
+            'customer_id' => $this->customer_id,
+            'amount' => $this->net_credit_amount ?: ($this->subtotal - $this->discount_amount),
+            'nature' => 'debit',
+            'transaction_id' => $this->id,
+            'transaction_type' => 'credit_note',
+            'date' => $this->credit_note_date,
+            'description' => "Sales Returns - Credit Note #{$this->credit_note_number}",
+            'branch_id' => $this->branch_id,
+            'user_id' => $user->id,
+        ];
+
+        // 3. Debit VAT Account
+        if ($this->vat_amount > 0) {
+            $transactions[] = [
+                'chart_account_id' => $this->getVatOutputAccountId(),
+                'customer_id' => $this->customer_id,
+                'amount' => $this->vat_amount,
+                'nature' => 'debit',
+                'transaction_id' => $this->id,
+                'transaction_type' => 'credit_note',
+                'date' => $this->credit_note_date,
+                'description' => "VAT Output - Credit Note #{$this->credit_note_number}",
+                'branch_id' => $this->branch_id,
+                'user_id' => $user->id,
+            ];
+        }
+
+        // 4. Debit Scrap/Obsolescence Expense
+        $scrapAmount = $this->calculateInventoryReturnAmount();
+        if ($scrapAmount > 0) {
+            $transactions[] = [
+                'chart_account_id' => $this->getScrapExpenseAccountId(),
+                'customer_id' => $this->customer_id,
+                'amount' => $scrapAmount,
+                'nature' => 'debit',
+                'transaction_id' => $this->id,
+                'transaction_type' => 'credit_note',
+                'date' => $this->credit_note_date,
+                'description' => "Scrap Expense - Credit Note #{$this->credit_note_number}",
+                'branch_id' => $this->branch_id,
+                'user_id' => $user->id,
+            ];
+
+            $transactions[] = [
+                'chart_account_id' => $this->getCogsAccountId(),
+                'customer_id' => $this->customer_id,
+                'amount' => $scrapAmount,
+                'nature' => 'credit',
                 'transaction_id' => $this->id,
                 'transaction_type' => 'credit_note',
                 'date' => $this->credit_note_date,
@@ -320,10 +850,126 @@ class CreditNote extends Model
             ];
         }
 
-        // Create all transactions
-        foreach ($transactions as $transaction) {
-            GlTransaction::create($transaction);
+        return $transactions;
+    }
+
+    /**
+     * Create transactions for advance refund scenario
+     */
+    private function createAdvanceRefundTransactions($user)
+    {
+        $transactions = [];
+
+        // 1. Debit Unearned Revenue
+        $transactions[] = [
+            'chart_account_id' => $this->getUnearnedRevenueAccountId(),
+            'customer_id' => $this->customer_id,
+            'amount' => $this->gross_credit_amount ?: $this->total_amount,
+            'nature' => 'debit',
+            'transaction_id' => $this->id,
+            'transaction_type' => 'credit_note',
+            'date' => $this->credit_note_date,
+            'description' => "Advance Refund - Credit Note #{$this->credit_note_number}",
+            'branch_id' => $this->branch_id,
+            'user_id' => $user->id,
+        ];
+
+        // 2. Credit Bank Account
+        $transactions[] = [
+            'chart_account_id' => $this->getDefaultBankAccountId(),
+            'customer_id' => $this->customer_id,
+            'amount' => $this->gross_credit_amount ?: $this->total_amount,
+            'nature' => 'credit',
+            'transaction_id' => $this->id,
+            'transaction_type' => 'credit_note',
+            'date' => $this->credit_note_date,
+            'description' => "Advance Refund - Credit Note #{$this->credit_note_number}",
+            'branch_id' => $this->branch_id,
+            'user_id' => $user->id,
+        ];
+
+        return $transactions;
+    }
+
+    /**
+     * Create transactions for FX adjustment scenario
+     */
+    private function createFxAdjustmentTransactions($user)
+    {
+        $transactions = [];
+
+        // 1. Credit Trade Receivables (Customer)
+        $transactions[] = [
+            'chart_account_id' => $this->getCustomerReceivableAccountId(),
+            'customer_id' => $this->customer_id,
+            'amount' => $this->gross_credit_amount ?: $this->total_amount,
+            'nature' => 'credit',
+            'transaction_id' => $this->id,
+            'transaction_type' => 'credit_note',
+            'date' => $this->credit_note_date,
+            'description' => "FX Adjustment - Credit Note #{$this->credit_note_number}",
+            'branch_id' => $this->branch_id,
+            'user_id' => $user->id,
+        ];
+
+        // 2. Debit Sales Returns
+        $transactions[] = [
+            'chart_account_id' => $this->getSalesReturnsAccountId(),
+            'customer_id' => $this->customer_id,
+            'amount' => $this->net_credit_amount ?: ($this->subtotal - $this->discount_amount),
+            'nature' => 'debit',
+            'transaction_id' => $this->id,
+            'transaction_type' => 'credit_note',
+            'date' => $this->credit_note_date,
+            'description' => "FX Adjustment - Credit Note #{$this->credit_note_number}",
+            'branch_id' => $this->branch_id,
+            'user_id' => $user->id,
+        ];
+
+        // 3. Debit VAT Account
+        if ($this->vat_amount > 0) {
+            $transactions[] = [
+                'chart_account_id' => $this->getVatOutputAccountId(),
+                'customer_id' => $this->customer_id,
+                'amount' => $this->vat_amount,
+                'nature' => 'debit',
+                'transaction_id' => $this->id,
+                'transaction_type' => 'credit_note',
+                'date' => $this->credit_note_date,
+                'description' => "VAT Output - FX Adjustment - Credit Note #{$this->credit_note_number}",
+                'branch_id' => $this->branch_id,
+                'user_id' => $user->id,
+            ];
         }
+
+        // 4. FX Gain/Loss
+        if ($this->fx_gain_loss != 0) {
+            $fxAccountId = $this->fx_gain_loss > 0 ? $this->getFxGainAccountId() : $this->getFxLossAccountId();
+            $fxNature = $this->fx_gain_loss > 0 ? 'credit' : 'debit';
+            
+            $transactions[] = [
+                'chart_account_id' => $fxAccountId,
+                'customer_id' => $this->customer_id,
+                'amount' => abs($this->fx_gain_loss),
+                'nature' => $fxNature,
+                'transaction_id' => $this->id,
+                'transaction_type' => 'credit_note',
+                'date' => $this->credit_note_date,
+                'description' => "FX " . ($this->fx_gain_loss > 0 ? 'Gain' : 'Loss') . " - Credit Note #{$this->credit_note_number}",
+                'branch_id' => $this->branch_id,
+                'user_id' => $user->id,
+            ];
+        }
+
+        return $transactions;
+    }
+
+    /**
+     * Create generic transactions for other scenarios
+     */
+    private function createGenericTransactions($user)
+    {
+        return $this->createReturnTransactions($user);
     }
     /**
      * Get account IDs with fallback logic: Settings -> Inventory Items -> Defaults
@@ -331,7 +977,7 @@ class CreditNote extends Model
     private function getCustomerReceivableAccountId()
     {
         // 1. Check system settings first
-        $accountId = SystemSetting::where('key', 'credit_note_customer_receivable_account')->value('value');
+        $accountId = SystemSetting::where('key', 'inventory_default_receivable_account')->value('value');
         if ($accountId) {
             return (int) $accountId;
         }
@@ -348,7 +994,7 @@ class CreditNote extends Model
     private function getSalesReturnsAccountId()
     {
         // 1. Check system settings first
-        $accountId = SystemSetting::where('key', 'credit_note_sales_returns_account')->value('value');
+        $accountId = SystemSetting::where('key', 'inventory_default_sales_account')->value('value');
         if ($accountId) {
             return (int) $accountId;
         }
@@ -366,7 +1012,7 @@ class CreditNote extends Model
     private function getVatAccountId()
     {
         // 1. Check system settings first
-        $accountId = SystemSetting::where('key', 'credit_note_vat_account')->value('value');
+        $accountId = SystemSetting::where('key', 'inventory_default_vat_account')->value('value');
         if ($accountId) {
             return (int) $accountId;
         }
@@ -384,7 +1030,7 @@ class CreditNote extends Model
     private function getInventoryAccountId()
     {
         // 1. Check system settings first
-        $accountId = SystemSetting::where('key', 'credit_note_inventory_account')->value('value');
+        $accountId = SystemSetting::where('key', 'inventory_default_inventory_account')->value('value');
         if ($accountId) {
             return (int) $accountId;
         }
@@ -402,7 +1048,7 @@ class CreditNote extends Model
     private function getCostAccountId()
     {
         // 1. Check system settings first
-        $accountId = SystemSetting::where('key', 'credit_note_cost_account')->value('value');
+        $accountId = SystemSetting::where('key', 'inventory_default_cost_account')->value('value');
         if ($accountId) {
             return (int) $accountId;
         }
@@ -420,7 +1066,7 @@ class CreditNote extends Model
     private function getWithholdingTaxAccountId()
     {
         // 1. Check system settings first
-        $accountId = SystemSetting::where('key', 'credit_note_withholding_tax_account')->value('value');
+        $accountId = SystemSetting::where('key', 'inventory_default_withholding_tax_account')->value('value');
         if ($accountId) {
             return (int) $accountId;
         }
@@ -461,6 +1107,99 @@ class CreditNote extends Model
         }
         
         return $totalCost;
+    }
+
+    /**
+     * Get VAT Output account ID (alias for getVatAccountId)
+     */
+    private function getVatOutputAccountId()
+    {
+        return $this->getVatAccountId();
+    }
+
+    /**
+     * Get Sales Allowances account ID
+     */
+    private function getSalesAllowancesAccountId()
+    {
+        // Get from system settings or default
+        $setting = SystemSetting::where('key', 'sales_allowances_account_id')->first();
+
+        return $setting ? (int) $setting->value : 4100; // Default Sales Allowances account ID
+    }
+
+    /**
+     * Get Restocking Fee account ID
+     */
+    private function getRestockingFeeAccountId()
+    {
+        // Get from system settings or default
+        $setting = SystemSetting::where('key', 'restocking_fee_account_id')->first();
+
+        return $setting ? (int) $setting->value : 4200; // Default Restocking Fee account ID
+    }
+
+    /**
+     * Get Scrap Expense account ID
+     */
+    private function getScrapExpenseAccountId()
+    {
+        // Get from system settings or default
+        $setting = SystemSetting::where('key', 'scrap_expense_account_id')->first();
+
+        return $setting ? (int) $setting->value : 5200; // Default Scrap Expense account ID
+    }
+
+    /**
+     * Get Unearned Revenue account ID
+     */
+    private function getUnearnedRevenueAccountId()
+    {
+        // Get from system settings or default
+        $setting = SystemSetting::where('key', 'unearned_revenue_account_id')->first();
+
+        return $setting ? (int) $setting->value : 2300; // Default Unearned Revenue account ID
+    }
+
+    /**
+     * Get Default Bank Account ID
+     */
+    private function getDefaultBankAccountId()
+    {
+        // Get from system settings or default
+        $setting = SystemSetting::where('key', 'default_bank_account_id')->first();
+
+        return $setting ? (int) $setting->value : 1000; // Default Bank account ID
+    }
+
+    /**
+     * Get FX Gain account ID
+     */
+    private function getFxGainAccountId()
+    {
+        // Get from system settings or default
+        $setting = SystemSetting::where('key', 'fx_gain_account_id')->first();
+
+        return $setting ? (int) $setting->value : 4300; // Default FX Gain account ID
+    }
+
+    /**
+     * Get FX Loss account ID
+     */
+    private function getFxLossAccountId()
+    {
+        // Get from system settings or default
+        $setting = SystemSetting::where('key', 'fx_loss_account_id')->first();
+
+        return $setting ? (int) $setting->value : 5300; // Default FX Loss account ID
+    }
+
+    /**
+     * Get COGS account ID (alias for getCostAccountId)
+     */
+    private function getCogsAccountId()
+    {
+        return $this->getCostAccountId();
     }
 
 

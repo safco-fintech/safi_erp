@@ -66,6 +66,11 @@
 
     <!-- Bootstrap Bundle -->
     <script src="{{ asset('assets/js/bootstrap.bundle.min.js') }}"></script>
+    <script>
+        if (typeof window.bootstrap === 'undefined' && typeof bootstrap !== 'undefined') {
+            window.bootstrap = bootstrap;
+        }
+    </script>
 
     <!-- Plugins -->
     <script src="{{ asset('assets/plugins/simplebar/js/simplebar.min.js') }}"></script>

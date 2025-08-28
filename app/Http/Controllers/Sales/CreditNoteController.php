@@ -5,12 +5,16 @@ namespace App\Http\Controllers\Sales;
 use App\Http\Controllers\Controller;
 use App\Models\Sales\CreditNote;
 use App\Models\Sales\CreditNoteItem;
+use App\Models\Sales\CreditNoteApplication;
 use App\Models\Sales\SalesInvoice;
 use App\Models\Sales\SalesInvoiceItem;
 use App\Models\Customer;
 use App\Models\Inventory\Item as InventoryItem;
 use App\Models\Branch;
 use App\Models\Company;
+use App\Models\InventoryLocation;
+use App\Models\BankAccount;
+use App\Services\CreditNoteService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Auth;
@@ -19,6 +23,12 @@ use Vinkla\Hashids\Facades\Hashids;
 
 class CreditNoteController extends Controller
 {
+    protected $creditNoteService;
+
+    public function __construct(CreditNoteService $creditNoteService)
+    {
+        $this->creditNoteService = $creditNoteService;
+    }
     /**
      * Display a listing of credit notes
      */
@@ -146,15 +156,66 @@ class CreditNoteController extends Controller
                 ->get();
         }
 
+        $warehouses = InventoryLocation::where('company_id', $companyId)->get();
+        $bankAccounts = BankAccount::orderBy('name')->get();
+        $inventoryItems = \App\Models\Inventory\Item::orderBy('name')->get(['id','name','code','unit_price','current_stock','unit_of_measure']);
+        $items = \App\Models\Inventory\Item::orderBy('name')->get(['id','name','code','unit_price','current_stock','unit_of_measure']);
+
+        // Credit note types and reason codes
+        $creditNoteTypes = [
+            'return' => 'Goods Return',
+            'discount' => 'Price/Quantity Discount',
+            'correction' => 'Price/Quantity Correction',
+            'overbilling' => 'Overbilling/Duplicate Invoice',
+            'service_adjustment' => 'Service Adjustment',
+            'post_invoice_discount' => 'Post-Invoice Discount',
+            'refund' => 'Refund',
+            'restocking_fee' => 'Restocking Fee',
+            'scrap_writeoff' => 'Scrap Writeoff',
+            'advance_refund' => 'Advance Refund',
+            'fx_adjustment' => 'FX Adjustment',
+            'other' => 'Other',
+        ];
+
+        $reasonCodes = [
+            'quality_issue' => 'Quality Issue',
+            'price_adjustment' => 'Price Adjustment',
+            'duplicate_billing' => 'Duplicate Billing',
+            'order_cancellation' => 'Order Cancellation',
+            'service_quality' => 'Service Quality',
+            'overbilling' => 'Overbilling',
+            'promotional_discount' => 'Promotional Discount',
+            'volume_discount' => 'Volume Discount',
+            'damaged_goods' => 'Damaged Goods',
+            'wrong_item' => 'Wrong Item',
+            'late_delivery' => 'Late Delivery',
+            'sla_penalty' => 'SLA Penalty',
+            'commercial_goodwill' => 'Commercial Goodwill',
+            'tax_correction' => 'Tax Correction',
+            'fx_adjustment' => 'FX Adjustment',
+            'other' => 'Other',
+        ];
+
         // Debug: Log the data being passed to view
         \Log::info('Credit Note Create Method Debug:', [
             'customers_count' => $customers->count(),
             'invoices_count' => $invoices->count(),
+            'warehouses_count' => $warehouses->count(),
+            'bank_accounts_count' => $bankAccounts->count(),
             'user_branch_id' => $branchId,
             'user_company_id' => $companyId
         ]);
 
-        return view('sales.credit-notes.create', compact('customers', 'invoices'));
+        return view('sales.credit-notes.create', compact(
+            'customers', 
+            'invoices', 
+            'warehouses', 
+            'bankAccounts',
+            'inventoryItems',
+            'items',
+            'creditNoteTypes',
+            'reasonCodes'
+        ));
     }
 
     /**
@@ -168,123 +229,56 @@ class CreditNoteController extends Controller
         \Log::info('Credit Note Store Request Data:', $request->all());
 
         $request->validate([
-            'sales_invoice_id' => 'required|exists:sales_invoices,id',
+            'sales_invoice_id' => 'nullable|exists:sales_invoices,id',
+            'reference_invoice_id' => 'nullable|exists:sales_invoices,id',
             'customer_id' => 'required|exists:customers,id',
             'credit_note_date' => 'required|date',
-            'type' => 'required|in:return,discount,correction,other',
+            'type' => 'required|in:return,discount,correction,overbilling,service_adjustment,post_invoice_discount,refund,restocking_fee,scrap_writeoff,advance_refund,fx_adjustment,other',
+            'reason_code' => 'nullable|string',
             'reason' => 'required|string|max:500',
             'notes' => 'nullable|string',
+            'refund_now' => 'boolean',
+            'return_to_stock' => 'boolean',
+            'restocking_fee_percentage' => 'nullable|numeric|min:0|max:100',
+            'currency' => 'string|max:3',
+            'exchange_rate' => 'nullable|numeric|min:0',
+            'reference_document' => 'nullable|string',
+            'warehouse_id' => 'nullable|exists:inventory_locations,id',
+            'discount_amount' => 'nullable|numeric|min:0',
             'items' => 'required|array|min:1',
             'items.*.inventory_item_id' => 'nullable|exists:inventory_items,id',
+            'items.*.linked_invoice_line_id' => 'nullable|exists:sales_invoice_items,id',
+            'items.*.warehouse_id' => 'nullable|exists:inventory_locations,id',
             'items.*.item_name' => 'required|string|max:255',
             'items.*.item_code' => 'nullable|string|max:255',
             'items.*.description' => 'nullable|string',
             'items.*.unit_of_measure' => 'nullable|string|max:50',
             'items.*.quantity' => 'required|numeric|min:0.01',
             'items.*.unit_price' => 'required|numeric|min:0',
+            'items.*.return_to_stock' => 'boolean',
+            'items.*.return_condition' => 'nullable|in:resellable,damaged,scrap,refurbish',
             'items.*.vat_type' => 'required|in:inclusive,exclusive,no_vat',
             'items.*.vat_rate' => 'nullable|numeric|min:0|max:100',
-            'items.*.discount_type' => 'required|in:percentage,fixed,none',
-            'items.*.discount_rate' => 'required|numeric|min:0',
+            'items.*.discount_type' => 'nullable|in:percentage,fixed,none',
+            'items.*.discount_rate' => 'nullable|numeric|min:0',
             'items.*.notes' => 'nullable|string',
+            'items.*.item_condition_notes' => 'nullable|string',
         ]);
 
+        // Additional validation based on credit note type
+        $type = $request->input('type');
+        if (in_array($type, ['return', 'overbilling', 'refund']) && empty($request->input('sales_invoice_id')) && empty($request->input('reference_invoice_id'))) {
+            return back()->withInput()->withErrors(['reference_invoice_id' => 'A reference invoice is required for ' . $type . ' credit notes.']);
+        }
+
         try {
-            DB::beginTransaction();
-
-            $user = Auth::user();
-            $invoice = SalesInvoice::findOrFail($request->sales_invoice_id);
-
-            // Debug: Log user and invoice info
-            \Log::info('Credit Note Creation Debug:', [
-                'user_id' => $user->id,
-                'user_branch_id' => $user->branch_id,
-                'user_company_id' => $user->company_id,
-                'invoice_id' => $invoice->id,
-                'invoice_number' => $invoice->invoice_number
-            ]);
-
-            // Create credit note
-            $creditNoteData = [
-                'sales_invoice_id' => $request->sales_invoice_id,
-                'customer_id' => $request->customer_id,
-                'credit_note_date' => $request->credit_note_date,
-                'type' => $request->type,
-                'reason' => $request->reason,
-                'notes' => $request->notes,
-                'vat_rate' => 0, // Default to 0 since VAT is handled per item
-                'vat_type' => 'no_vat', // Default to no_vat since VAT is handled per item
-                'branch_id' => $user->branch_id,
-                'company_id' => $user->company_id,
-                'created_by' => $user->id,
-                'status' => 'draft',
-            ];
-
-            // Debug: Log credit note data
-            \Log::info('Credit Note Data:', $creditNoteData);
-
-            try {
-                $creditNote = CreditNote::create($creditNoteData);
-                \Log::info('Credit Note created successfully with ID:', ['id' => $creditNote->id]);
-            } catch (\Exception $e) {
-                \Log::error('Credit Note creation failed:', ['error' => $e->getMessage()]);
-                throw $e;
-            }
-
-            // Create credit note items
-            foreach ($request->items as $index => $itemData) {
-                // Debug: Log each item data
-                \Log::info("Credit Note Item {$index} Data:", $itemData);
-
-                $itemData = [
-                    'credit_note_id' => $creditNote->id,
-                    'inventory_item_id' => $itemData['inventory_item_id'] ?? null,
-                    'item_name' => $itemData['item_name'],
-                    'item_code' => $itemData['item_code'] ?? null,
-                    'description' => $itemData['description'] ?? null,
-                    'unit_of_measure' => $itemData['unit_of_measure'] ?? 'pcs',
-                    'quantity' => $itemData['quantity'],
-                    'unit_price' => $itemData['unit_price'],
-                    'vat_type' => $itemData['vat_type'] ?? 'no_vat',
-                    'vat_rate' => $itemData['vat_rate'] ?? 0,
-                    'vat_amount' => 0, // Will be calculated
-                    'discount_type' => $itemData['discount_type'] ?? 'none',
-                    'discount_rate' => $itemData['discount_rate'] ?? 0,
-                    'discount_amount' => 0, // Will be calculated
-                    'line_total' => 0, // Will be calculated
-                    'notes' => $itemData['notes'] ?? null,
-                ];
-
-                try {
-                    $item = new CreditNoteItem($itemData);
-
-                    // Calculate line total
-                    $item->calculateLineTotal();
-                    
-                    // Update stock info if inventory item exists
-                    if ($item->inventory_item_id) {
-                        $item->updateStockInfo();
-                    }
-
-                    $creditNote->items()->save($item);
-                    \Log::info("Credit Note Item {$index} created successfully");
-                } catch (\Exception $e) {
-                    \Log::error("Credit Note Item {$index} creation failed:", ['error' => $e->getMessage()]);
-                    throw $e;
-                }
-            }
-
-            // Update credit note totals
-            $creditNote->updateTotals();
-
-            DB::commit();
+            // Use the service to create the credit note
+            $creditNote = $this->creditNoteService->createCreditNote($request->all());
 
             return redirect()->route('sales.credit-notes.show', $creditNote->encoded_id)
                 ->with('success', 'Credit note created successfully.');
 
         } catch (\Exception $e) {
-            DB::rollBack();
-            
             // Debug: Log the full error
             \Log::error('Credit Note Creation Error: ' . $e->getMessage());
             \Log::error('Stack trace: ' . $e->getTraceAsString());
@@ -558,7 +552,6 @@ class CreditNoteController extends Controller
         $user = Auth::user();
         
         $invoices = SalesInvoice::where('customer_id', $customerId)
-            ->where('branch_id', $user->branch_id)
             ->where('company_id', $user->company_id)
             ->where('status', '!=', 'cancelled')
             ->select('id', 'invoice_number', 'invoice_date', 'total_amount', 'status')
@@ -655,6 +648,133 @@ class CreditNoteController extends Controller
             return response()->json([
                 'success' => false,
                 'message' => 'Test failed: ' . $e->getMessage()
+            ], 500);
+        }
+    }
+
+    /**
+     * Apply credit note to invoice
+     */
+    public function applyToInvoice(Request $request, $encodedId)
+    {
+        $this->authorize('apply credit notes');
+
+        $creditNoteId = Hashids::decode($encodedId)[0] ?? null;
+        if (!$creditNoteId) {
+            abort(404);
+        }
+
+        $request->validate([
+            'invoice_id' => 'required|exists:sales_invoices,id',
+            'amount' => 'nullable|numeric|min:0.01',
+        ]);
+
+        try {
+            $creditNote = CreditNote::findOrFail($creditNoteId);
+            $invoice = SalesInvoice::findOrFail($request->invoice_id);
+
+            $application = $this->creditNoteService->applyToInvoice(
+                $creditNote, 
+                $invoice, 
+                $request->amount
+            );
+
+            return response()->json([
+                'success' => true, 
+                'message' => 'Credit note applied successfully.',
+                'application' => $application
+            ]);
+
+        } catch (\Exception $e) {
+            return response()->json([
+                'success' => false, 
+                'message' => 'Failed to apply credit note: ' . $e->getMessage()
+            ], 500);
+        }
+    }
+
+    /**
+     * Process refund for credit note
+     */
+    public function processRefund(Request $request, $encodedId)
+    {
+        $this->authorize('refund credit notes');
+
+        $creditNoteId = Hashids::decode($encodedId)[0] ?? null;
+        if (!$creditNoteId) {
+            abort(404);
+        }
+
+        $request->validate([
+            'amount' => 'nullable|numeric|min:0.01',
+            'bank_account_id' => 'nullable|exists:bank_accounts,id',
+            'payment_method' => 'nullable|string',
+            'reference_number' => 'nullable|string',
+        ]);
+
+        try {
+            $creditNote = CreditNote::findOrFail($creditNoteId);
+
+            $application = $this->creditNoteService->processRefund($creditNote, $request->all());
+
+            return response()->json([
+                'success' => true, 
+                'message' => 'Refund processed successfully.',
+                'application' => $application
+            ]);
+
+        } catch (\Exception $e) {
+            return response()->json([
+                'success' => false, 
+                'message' => 'Failed to process refund: ' . $e->getMessage()
+            ], 500);
+        }
+    }
+
+    /**
+     * Get available invoices for credit note application
+     */
+    public function getAvailableInvoices($customerId)
+    {
+        $this->authorize('view credit notes');
+
+        try {
+            $customer = Customer::findOrFail($customerId);
+            $invoices = $this->creditNoteService->getAvailableInvoices($customer);
+
+            return response()->json([
+                'success' => true,
+                'invoices' => $invoices
+            ]);
+
+        } catch (\Exception $e) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Failed to get available invoices: ' . $e->getMessage()
+            ], 500);
+        }
+    }
+
+    /**
+     * Get credit note statistics
+     */
+    public function getStatistics()
+    {
+        $this->authorize('view credit notes');
+
+        try {
+            $user = Auth::user();
+            $stats = $this->creditNoteService->getStatistics($user->company_id, $user->branch_id);
+
+            return response()->json([
+                'success' => true,
+                'statistics' => $stats
+            ]);
+
+        } catch (\Exception $e) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Failed to get statistics: ' . $e->getMessage()
             ], 500);
         }
     }
