@@ -44,6 +44,8 @@ class SalesInvoice extends Model
         'total_amount',
         'paid_amount',
         'balance_due',
+        'currency',
+        'exchange_rate',
         'withholding_tax_amount',
         'withholding_tax_rate',
         'withholding_tax_type',
@@ -71,6 +73,8 @@ class SalesInvoice extends Model
         'total_amount' => 'decimal:2',
         'paid_amount' => 'decimal:2',
         'balance_due' => 'decimal:2',
+        'currency' => 'string',
+        'exchange_rate' => 'decimal:6',
         'withholding_tax_amount' => 'decimal:2',
         'withholding_tax_rate' => 'decimal:2',
         'withholding_tax_type' => 'string',
@@ -626,6 +630,22 @@ class SalesInvoice extends Model
     }
 
     /**
+     * Get FX Gain Account ID
+     */
+    public function getFxGainAccountId()
+    {
+        return \App\Models\SystemSetting::where('key', 'fx_gain_account_id')->value('value') ?? 51; // Foreign Exchange Gain (4103)
+    }
+
+    /**
+     * Get FX Loss Account ID
+     */
+    public function getFxLossAccountId()
+    {
+        return \App\Models\SystemSetting::where('key', 'fx_loss_account_id')->value('value') ?? 168; // Foreign Exchange Loss (5303)
+    }
+
+    /**
      * Calculate total cost of goods sold
      */
     private function calculateCostOfGoodsSold()
@@ -662,11 +682,16 @@ class SalesInvoice extends Model
     /**
      * Record payment for this invoice
      */
-    public function recordPayment($amount, $paymentDate = null, $bankAccountId = null, $description = null, $cashDepositId = null)
+    public function recordPayment($amount, $paymentDate = null, $bankAccountId = null, $description = null, $cashDepositId = null, $paymentExchangeRate = null)
     {
         $user = auth()->user();
         $paymentDate = $paymentDate ?? now();
         $description = $description ?? "Payment for Invoice #{$this->invoice_number}";
+
+        // Handle FX gain/loss if invoice is in foreign currency
+        if ($this->currency !== 'TZS' && $paymentExchangeRate) {
+            $this->handleForeignExchangeGainLoss($amount, $paymentExchangeRate, $paymentDate);
+        }
 
         if ($cashDepositId) {
             // Cash Deposit Payment - Create Journal Entry
@@ -674,6 +699,59 @@ class SalesInvoice extends Model
         } else {
             // Bank Payment - Create Receipt Entry
             return $this->recordBankPayment($amount, $paymentDate, $bankAccountId, $description);
+        }
+    }
+
+    /**
+     * Handle foreign exchange gain/loss on payment
+     */
+    private function handleForeignExchangeGainLoss($paymentAmount, $paymentExchangeRate, $paymentDate)
+    {
+        $user = auth()->user();
+        $userId = $user ? $user->id : ($this->created_by ?? 1);
+
+        // Calculate the difference between invoice rate and payment rate
+        $invoiceAmountInTZS = $paymentAmount * $this->exchange_rate;
+        $paymentAmountInTZS = $paymentAmount * $paymentExchangeRate;
+        $fxDifference = $paymentAmountInTZS - $invoiceAmountInTZS;
+
+        if (abs($fxDifference) > 0.01) { // Only create GL entry if difference is significant
+            $transactions = [];
+
+            if ($fxDifference > 0) {
+                // FX Gain - Credit FX Gain Account
+                $transactions[] = [
+                    'chart_account_id' => $this->getFxGainAccountId(),
+                    'customer_id' => $this->customer_id,
+                    'amount' => $fxDifference,
+                    'nature' => 'credit',
+                    'transaction_id' => $this->id,
+                    'transaction_type' => 'sales_invoice_fx_gain',
+                    'date' => $paymentDate,
+                    'description' => "FX Gain - Invoice #{$this->invoice_number} - Rate difference: {$this->exchange_rate} to {$paymentExchangeRate}",
+                    'branch_id' => $this->branch_id,
+                    'user_id' => $userId,
+                ];
+            } else {
+                // FX Loss - Debit FX Loss Account
+                $transactions[] = [
+                    'chart_account_id' => $this->getFxLossAccountId(),
+                    'customer_id' => $this->customer_id,
+                    'amount' => abs($fxDifference),
+                    'nature' => 'debit',
+                    'transaction_id' => $this->id,
+                    'transaction_type' => 'sales_invoice_fx_loss',
+                    'date' => $paymentDate,
+                    'description' => "FX Loss - Invoice #{$this->invoice_number} - Rate difference: {$this->exchange_rate} to {$paymentExchangeRate}",
+                    'branch_id' => $this->branch_id,
+                    'user_id' => $userId,
+                ];
+            }
+
+            // Create GL transactions
+            foreach ($transactions as $transaction) {
+                \App\Models\GlTransaction::create($transaction);
+            }
         }
     }
 

@@ -64,6 +64,27 @@
                     </div>
 
                     <div class="row">
+                        <div class="col-md-4">
+                            <div class="mb-3">
+                                <label for="currency" class="form-label">Currency</label>
+                                <select class="form-select" id="currency" name="currency">
+                                    @php $currencies = app(\App\Services\ExchangeRateService::class)->getSupportedCurrencies(); @endphp
+                                    @foreach($currencies as $code => $label)
+                                        <option value="{{ $code }}" {{ old('currency', $cashSale->currency ?? 'TZS') == $code ? 'selected' : '' }}>{{ $label }} ({{ $code }})</option>
+                                    @endforeach
+                                </select>
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="mb-3">
+                                <label for="exchange_rate" class="form-label">Exchange Rate</label>
+                                <input type="number" class="form-control" id="exchange_rate" name="exchange_rate" value="{{ old('exchange_rate', number_format($cashSale->exchange_rate ?? 1, 6, '.', '')) }}" step="0.000001" min="0.000001">
+                                <small class="text-muted">Rate relative to TZS</small>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="row">
                         <div class="col-md-6">
                             <div class="mb-3" id="bank_account_section" style="display: {{ $cashSale->payment_method == 'bank' ? 'block' : 'none' }};">
                                 <label for="bank_account_id" class="form-label">Bank Account</label>

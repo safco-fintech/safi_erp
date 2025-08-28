@@ -123,6 +123,32 @@
                             <input type="datetime-local" class="form-control" id="saleDate" value="{{ now()->format('Y-m-d\TH:i') }}">
                         </div>
 
+                        <!-- Currency Fields -->
+                        <div class="row mb-3">
+                            <div class="col-md-6">
+                                <label for="currency" class="form-label">Currency</label>
+                                <select class="form-select" id="currency">
+                                    <option value="TZS" selected>Tanzanian Shilling (TZS)</option>
+                                    <option value="USD">US Dollar (USD)</option>
+                                    <option value="EUR">Euro (EUR)</option>
+                                    <option value="GBP">British Pound (GBP)</option>
+                                    <option value="KES">Kenyan Shilling (KES)</option>
+                                    <option value="UGX">Ugandan Shilling (UGX)</option>
+                                    <option value="RWF">Rwandan Franc (RWF)</option>
+                                    <option value="BIF">Burundian Franc (BIF)</option>
+                                    <option value="CDF">Congolese Franc (CDF)</option>
+                                    <option value="ZAR">South African Rand (ZAR)</option>
+                                    <option value="CNY">Chinese Yuan (CNY)</option>
+                                    <option value="JPY">Japanese Yen (JPY)</option>
+                                </select>
+                            </div>
+                            <div class="col-md-6">
+                                <label for="exchange_rate" class="form-label">Exchange Rate</label>
+                                <input type="number" class="form-control" id="exchange_rate" value="1.000000" step="0.000001" min="0.000001" placeholder="1.000000">
+                                <small class="text-muted">Rate relative to TZS</small>
+                            </div>
+                        </div>
+
                         <!-- Customer Selection -->
                         <div class="mb-3">
                             <label class="form-label">Customer</label>
@@ -391,6 +417,16 @@ function updateVatCalculation() {
     
     document.getElementById('modalLineTotal').value = lineTotal.toFixed(2);
 }
+
+// Handle currency change
+document.getElementById('currency').addEventListener('change', function() {
+    if (this.value !== 'TZS') {
+        document.getElementById('exchange_rate').required = true;
+    } else {
+        document.getElementById('exchange_rate').required = false;
+        document.getElementById('exchange_rate').value = '1.000000';
+    }
+});
 
 // Add item to cart
 function addItemToCart() {
@@ -737,12 +773,14 @@ function processSale() {
     
     const saleData = {
         customer_id: parseInt(document.getElementById('selectedCustomerId').value),
-                        payment_method: 'bank',
+        payment_method: 'bank',
         bank_account_id: bankAccountId,
         cash_amount: 0,
         bank_amount: parseFloat(document.getElementById('amountPaid').value) || 0,
         mobile_money_amount: 0,
         sale_date: document.getElementById('saleDate').value,
+        currency: document.getElementById('currency').value,
+        exchange_rate: parseFloat(document.getElementById('exchange_rate').value) || 1.000000,
         discount_type: discountType,
         discount_rate: discountRate,
         notes: document.getElementById('notes').value,

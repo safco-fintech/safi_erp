@@ -232,6 +232,22 @@
                                     </div>
                                 </div>
                             </div>
+
+                            <!-- Currency Reports -->
+                            <div class="col-md-6 col-lg-4 mb-4">
+                                <div class="card border-primary">
+                                    <div class="card-body text-center">
+                                        <div class="mb-3">
+                                            <i class="bx bx-dollar-circle fs-1 text-primary"></i>
+                                        </div>
+                                        <h5 class="card-title">Currency Reports</h5>
+                                        <p class="card-text">Multi-currency sales summary, comparisons, and exchange rate analysis.</p>
+                                        <a href="{{ route('reports.currency.index') }}" class="btn btn-primary">
+                                            <i class="bx bx-right-arrow-alt me-1"></i> Open Currency Reports
+                                        </a>
+                                    </div>
+                                </div>
+                            </div>
                         </div>
                     </div>
                 </div>

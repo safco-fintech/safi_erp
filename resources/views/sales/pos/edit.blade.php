@@ -40,6 +40,20 @@
 											<input type="datetime-local" name="sale_date" class="form-control" value="{{ optional($posSale->sale_date)->format('Y-m-d\TH:i') }}" required>
 										</div>
 										<div class="mb-3">
+											<label class="form-label">Currency</label>
+											@php $currencies = app(\App\Services\ExchangeRateService::class)->getSupportedCurrencies(); @endphp
+											<select name="currency" class="form-select">
+												@foreach($currencies as $code => $label)
+													<option value="{{ $code }}" {{ old('currency', $posSale->currency ?? 'TZS') == $code ? 'selected' : '' }}>{{ $label }} ({{ $code }})</option>
+												@endforeach
+											</select>
+										</div>
+										<div class="mb-3">
+											<label class="form-label">Exchange Rate</label>
+											<input type="number" name="exchange_rate" class="form-control" value="{{ old('exchange_rate', number_format($posSale->exchange_rate ?? 1, 6, '.', '')) }}" step="0.000001" min="0.000001">
+											<small class="text-muted">Rate relative to TZS</small>
+										</div>
+										<div class="mb-3">
 											<label class="form-label">Customer</label>
 											@if($posSale->customer_id)
 												<input type="hidden" name="customer_id" value="{{ $posSale->customer_id }}">

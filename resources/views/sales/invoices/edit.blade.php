@@ -61,17 +61,38 @@
                             </div>
 
                             <div class="row">
-                                <div class="col-md-6">
+                                <div class="col-md-4">
                                     <div class="mb-3">
-                                <label for="sales_order_id" class="form-label">Sales Order</label>
-                                <select class="form-select select2-single" id="sales_order_id" name="sales_order_id">
-                                    <option value="">Select Sales Order (Optional)</option>
-                                    @foreach($salesOrders as $order)
-                                            <option value="{{ $order->id }}" {{ old('sales_order_id', $invoice->sales_order_id) == $order->id ? 'selected' : '' }}>{{ $order->order_number }} - {{ $order->customer->name }}</option>
-                                    @endforeach
-                                </select>
+                                        <label for="sales_order_id" class="form-label">Sales Order</label>
+                                        <select class="form-select select2-single" id="sales_order_id" name="sales_order_id">
+                                            <option value="">Select Sales Order (Optional)</option>
+                                            @foreach($salesOrders as $order)
+                                                <option value="{{ $order->id }}" {{ old('sales_order_id', $invoice->sales_order_id) == $order->id ? 'selected' : '' }}>{{ $order->order_number }} - {{ $order->customer->name }}</option>
+                                            @endforeach
+                                        </select>
                                     </div>
                                 </div>
+                                <div class="col-md-4">
+                                    <div class="mb-3">
+                                        <label for="currency" class="form-label">Currency</label>
+                                        <select class="form-select" id="currency" name="currency">
+                                            @php $currencies = app(\App\Services\ExchangeRateService::class)->getSupportedCurrencies(); @endphp
+                                            @foreach($currencies as $code => $label)
+                                                <option value="{{ $code }}" {{ old('currency', $invoice->currency ?? 'TZS') == $code ? 'selected' : '' }}>{{ $label }} ({{ $code }})</option>
+                                            @endforeach
+                                        </select>
+                                    </div>
+                                </div>
+                                <div class="col-md-4">
+                                    <div class="mb-3">
+                                        <label for="exchange_rate" class="form-label">Exchange Rate</label>
+                                        <input type="number" class="form-control" id="exchange_rate" name="exchange_rate" value="{{ old('exchange_rate', number_format($invoice->exchange_rate ?? 1, 6, '.', '')) }}" step="0.000001" min="0.000001">
+                                        <small class="text-muted">Rate relative to TZS</small>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="row">
                                 <div class="col-md-6">
                                     <div class="mb-3">
                                 <label for="payment_terms" class="form-label">Payment Terms <span class="text-danger">*</span></label>
@@ -781,7 +802,7 @@ $(document).ready(function() {
                            step="0.01" min="0" data-row="${itemCounter}">
                 </td>
                 <td>
-                    <small class="text-muted">${vatDisplay}</small>
+                    <small class="text-muted">${(vatType === 'no_vat') ? 'No VAT' : ((vatType === 'exclusive' ? 'Exclusive' : 'Inclusive') + ' (' + vatRate + '%) - ' + vatAmount.toFixed(2))}</small>
                 </td>
                 <td>
                     <span class="item-total">${lineTotal.toFixed(2)}</span>
@@ -828,6 +849,7 @@ $(document).ready(function() {
     function calculateTotals() {
         let subtotal = 0;
         let vatAmount = 0;
+        let lineTotalSum = 0;
 
         $('#items-tbody tr').each(function() {
             const quantity = parseFloat($(this).find('.item-quantity').val()) || 0;
@@ -837,17 +859,23 @@ $(document).ready(function() {
 
             const rowSubtotal = quantity * unitPrice;
             let rowVatAmount = 0;
+            let rowLineTotal = 0;
 
             if (itemVatType === 'no_vat') {
                 rowVatAmount = 0;
+                rowLineTotal = rowSubtotal;
             } else if (itemVatType === 'exclusive') {
                 rowVatAmount = rowSubtotal * (itemVatRate / 100);
+                rowLineTotal = rowSubtotal + rowVatAmount;
             } else {
+                // inclusive
                 rowVatAmount = rowSubtotal * (itemVatRate / (100 + itemVatRate));
+                rowLineTotal = rowSubtotal;
             }
 
             subtotal += rowSubtotal;
             vatAmount += rowVatAmount;
+            lineTotalSum += rowLineTotal;
         });
 
         // Calculate withholding tax
@@ -867,8 +895,8 @@ $(document).ready(function() {
         // Calculate total discount (from invoice-level discount)
         const totalDiscount = parseFloat($('#discount_amount').val()) || 0;
         
-        // Calculate final total
-        const totalAmount = subtotal + vatAmount - withholdingTaxAmount - totalDiscount;
+        // Calculate final total using sum of line totals (handles inclusive/exclusive correctly)
+        const totalAmount = lineTotalSum - withholdingTaxAmount - totalDiscount;
 
         // Update displays
         $('#subtotal').text(subtotal.toFixed(2));
@@ -986,13 +1014,7 @@ $(document).ready(function() {
                            step="0.01" min="0" data-row="${index}">
                 </td>
                 <td>
-                    <input type="number" class="form-control item-discount" 
-                           name="items[${index}][discount_amount]" value="${item.discountAmount}" 
-                           step="0.01" min="0" data-row="${index}">
-                    <small class="text-muted">${discountDisplay}</small>
-                </td>
-                <td>
-                    <small class="text-muted">${vatDisplay}</small>
+                    <small class="text-muted">${(item.vatType === 'no_vat') ? 'No VAT' : ((item.vatType === 'exclusive' ? 'Exclusive' : 'Inclusive') + ' (' + item.vatRate + '%) - ' + (item.unitPrice * item.quantity * (item.vatType === 'exclusive' ? (item.vatRate/100) : (item.vatRate/(100+item.vatRate)))).toFixed(2))}</small>
                 </td>
                 <td>
                     <span class="item-total">${item.lineTotal.toFixed(2)}</span>

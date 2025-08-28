@@ -61,7 +61,34 @@
                     </div>
 
                     <div class="row">
-                        <div class="col-md-6">
+                        <div class="col-md-4">
+                            <div class="mb-3">
+                                <label for="currency" class="form-label">Currency</label>
+                                <select class="form-select" id="currency" name="currency">
+                                    <option value="TZS" selected>Tanzanian Shilling (TZS)</option>
+                                    <option value="USD">US Dollar (USD)</option>
+                                    <option value="EUR">Euro (EUR)</option>
+                                    <option value="GBP">British Pound (GBP)</option>
+                                    <option value="KES">Kenyan Shilling (KES)</option>
+                                    <option value="UGX">Ugandan Shilling (UGX)</option>
+                                    <option value="RWF">Rwandan Franc (RWF)</option>
+                                    <option value="BIF">Burundian Franc (BIF)</option>
+                                    <option value="CDF">Congolese Franc (CDF)</option>
+                                    <option value="ZAR">South African Rand (ZAR)</option>
+                                    <option value="CNY">Chinese Yuan (CNY)</option>
+                                    <option value="JPY">Japanese Yen (JPY)</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="mb-3">
+                                <label for="exchange_rate" class="form-label">Exchange Rate</label>
+                                <input type="number" class="form-control" id="exchange_rate" name="exchange_rate" 
+                                       value="1.000000" step="0.000001" min="0.000001" placeholder="1.000000">
+                                <small class="text-muted">Rate relative to TZS</small>
+                            </div>
+                        </div>
+                        <div class="col-md-4">
                             <div class="mb-3" id="bank_account_section" style="display: none;">
                                 <label for="bank_account_id" class="form-label">Bank Account</label>
                                 <select class="form-select select2-single" id="bank_account_id" name="bank_account_id">
@@ -75,7 +102,9 @@
                                 <div class="invalid-feedback"></div>
                             </div>
                         </div>
+                    </div>
 
+                    <div class="row">
                         <div class="col-md-6">
                             <div class="mb-3" id="cash_deposit_section" style="display: none;">
                                 <label for="cash_deposit_id" class="form-label">Customer Account</label>
@@ -578,6 +607,16 @@ $(document).ready(function() {
             $('#withholding_tax_fields').hide();
         }
         calculateTotals();
+    });
+
+    // Handle currency change
+    $('#currency').on('change', function() {
+        if ($(this).val() !== 'TZS') {
+            $('#exchange_rate').prop('required', true);
+        } else {
+            $('#exchange_rate').prop('required', false);
+            $('#exchange_rate').val('1.000000');
+        }
     });
 
     // Sync withholding tax settings

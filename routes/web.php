@@ -698,3 +698,21 @@ Route::post('/logout', function () {
     Auth::logout();
     return redirect('/')->with('success', 'You are successfully logout.');
 })->middleware('auth');
+
+// Exchange Rate API Routes
+Route::prefix('api/exchange-rates')->group(function () {
+    Route::get('/rate', [App\Http\Controllers\Api\ExchangeRateController::class, 'getRate'])->name('api.exchange-rates.rate');
+    Route::get('/convert', [App\Http\Controllers\Api\ExchangeRateController::class, 'convertAmount'])->name('api.exchange-rates.convert');
+    Route::get('/history', [App\Http\Controllers\Api\ExchangeRateController::class, 'getHistory'])->name('api.exchange-rates.history');
+    Route::get('/currencies', [App\Http\Controllers\Api\ExchangeRateController::class, 'getSupportedCurrencies'])->name('api.exchange-rates.currencies');
+    Route::post('/clear-cache', [App\Http\Controllers\Api\ExchangeRateController::class, 'clearCache'])->name('api.exchange-rates.clear-cache');
+});
+
+// Currency Reports Routes
+Route::prefix('reports/currency')->group(function () {
+    Route::get('/', [App\Http\Controllers\Reports\Sales\CurrencyReportController::class, 'index'])->name('reports.currency.index');
+    Route::get('/summary', [App\Http\Controllers\Reports\Sales\CurrencyReportController::class, 'summary'])->name('reports.currency.summary');
+    Route::get('/comparison', [App\Http\Controllers\Reports\Sales\CurrencyReportController::class, 'comparison'])->name('reports.currency.comparison');
+    Route::get('/exchange-rate-analysis', [App\Http\Controllers\Reports\Sales\CurrencyReportController::class, 'exchangeRateAnalysis'])->name('reports.currency.exchange-rate-analysis');
+    Route::get('/export-pdf', [App\Http\Controllers\Reports\Sales\CurrencyReportController::class, 'exportPdf'])->name('reports.currency.export-pdf');
+});

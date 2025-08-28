@@ -162,6 +162,8 @@ class SalesInvoiceController extends Controller
             'due_date' => 'required|date|after_or_equal:invoice_date',
             'payment_terms' => 'required|in:immediate,net_15,net_30,net_45,net_60,custom',
             'payment_days' => 'required|integer|min:0',
+            'currency' => 'nullable|string|max:3',
+            'exchange_rate' => 'nullable|numeric|min:0.000001',
             'withholding_tax_enabled' => 'nullable|boolean',
             'withholding_tax_rate' => 'nullable|numeric|min:0|max:100',
             'withholding_tax_type' => 'nullable|in:percentage,fixed',
@@ -216,6 +218,8 @@ class SalesInvoiceController extends Controller
                 'status' => 'draft',
                 'payment_terms' => $request->payment_terms,
                 'payment_days' => $request->payment_days,
+                'currency' => $request->currency ?? 'TZS',
+                'exchange_rate' => $request->exchange_rate ?? 1.000000,
                 'withholding_tax_rate' => $request->withholding_tax_enabled ? ($request->withholding_tax_rate ?? 5) : 0,
                 'withholding_tax_type' => $request->withholding_tax_enabled ? ($request->withholding_tax_type ?? 'percentage') : 'percentage',
                 'early_payment_discount_enabled' => $request->early_payment_discount_enabled ?? false,
@@ -918,6 +922,7 @@ class SalesInvoiceController extends Controller
             'payment_method' => 'required|in:bank,cash_deposit',
             'bank_account_id' => 'nullable|required_if:payment_method,bank|exists:bank_accounts,id',
             'cash_deposit_id' => 'nullable|in:customer_balance',
+            'payment_exchange_rate' => 'nullable|numeric|min:0.000001',
             'description' => 'nullable|string|max:500',
         ]);
 
@@ -928,21 +933,25 @@ class SalesInvoiceController extends Controller
                 // Cash Deposit Payment - Save in Payment table
                 $cashDepositId = ($request->cash_deposit_id === 'customer_balance') ? null : $request->cash_deposit_id;
                 
-                $payment = $invoice->recordCashDepositPayment(
+                $payment = $invoice->recordPayment(
                     $request->amount,
                     $request->payment_date,
+                    null,
                     $request->description,
-                    $cashDepositId
+                    $cashDepositId,
+                    $request->payment_exchange_rate
                 );
                 
                 $result = $payment;
             } else {
                 // Bank Payment - Save in Receipt table
-                $receipt = $invoice->recordBankPayment(
+                $receipt = $invoice->recordPayment(
                     $request->amount,
                     $request->payment_date,
                     $request->bank_account_id,
-                    $request->description
+                    $request->description,
+                    null,
+                    $request->payment_exchange_rate
                 );
                 
                 $result = $receipt;

@@ -59,39 +59,80 @@
                                     </div>
                                 </div>
 
-                    <div class="row">
-                                <div class="col-md-6">
-                                    <div class="mb-3">
-                                        <label for="sales_order_id" class="form-label">Sales Order</label>
-                                        <select class="form-select select2-single" id="sales_order_id" name="sales_order_id">
-                                            <option value="">Select Sales Order (Optional)</option>
-                                            @foreach($salesOrders as $order)
-                                                <option value="{{ $order->id }}">
-                                                    {{ $order->order_number }} - {{ $order->customer->name }} 
-                                                    ({{ $order->order_date->format('M d, Y') }} - TZS {{ number_format($order->total_amount, 2) }})
-                                                </option>
-                                            @endforeach
-                                        </select>
-                                        <small class="text-muted">Only unconverted sales orders are shown</small>
-                                        <div id="order-loading" class="mt-2" style="display: none;">
-                                            <small class="text-info"><i class="bx bx-loader bx-spin me-1"></i>Loading order details...</small>
-                                        </div>
-                                    </div>
-                                </div>
-                                <div class="col-md-6">
-                                    <div class="mb-3">
-                                <label for="payment_terms" class="form-label">Payment Terms <span class="text-danger">*</span></label>
-                                <select class="form-select" id="payment_terms" name="payment_terms" required>
-                                    <option value="immediate">Immediate</option>
-                                    <option value="net_15">Net 15</option>
-                                    <option value="net_30" selected>Net 30</option>
-                                    <option value="net_45">Net 45</option>
-                                    <option value="net_60">Net 60</option>
-                                    <option value="custom">Custom</option>
+                                        <div class="row">
+                        <div class="col-md-4">
+                            <div class="mb-3">
+                                <label for="sales_order_id" class="form-label">Sales Order</label>
+                                <select class="form-select select2-single" id="sales_order_id" name="sales_order_id">
+                                    <option value="">Select Sales Order (Optional)</option>
+                                    @foreach($salesOrders as $order)
+                                        <option value="{{ $order->id }}">
+                                            {{ $order->order_number }} - {{ $order->customer->name }} 
+                                            ({{ $order->order_date->format('M d, Y') }} - TZS {{ number_format($order->total_amount, 2) }})
+                                        </option>
+                                    @endforeach
                                 </select>
-                                    </div>
+                                <small class="text-muted">Only unconverted sales orders are shown</small>
+                                <div id="order-loading" class="mt-2" style="display: none;">
+                                    <small class="text-info"><i class="bx bx-loader bx-spin me-1"></i>Loading order details...</small>
                                 </div>
                             </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="mb-3">
+                                <label for="currency" class="form-label">Currency</label>
+                                <select class="form-select" id="currency" name="currency">
+                                    <option value="TZS" selected>Tanzanian Shilling (TZS)</option>
+                                    <option value="USD">US Dollar (USD)</option>
+                                    <option value="EUR">Euro (EUR)</option>
+                                    <option value="GBP">British Pound (GBP)</option>
+                                    <option value="KES">Kenyan Shilling (KES)</option>
+                                    <option value="UGX">Ugandan Shilling (UGX)</option>
+                                    <option value="RWF">Rwandan Franc (RWF)</option>
+                                    <option value="BIF">Burundian Franc (BIF)</option>
+                                    <option value="CDF">Congolese Franc (CDF)</option>
+                                    <option value="ZAR">South African Rand (ZAR)</option>
+                                    <option value="CNY">Chinese Yuan (CNY)</option>
+                                    <option value="JPY">Japanese Yen (JPY)</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="mb-3">
+                                <label for="exchange_rate" class="form-label">Exchange Rate</label>
+                                <div class="input-group">
+                                    <input type="number" class="form-control" id="exchange_rate" name="exchange_rate" 
+                                           value="1.000000" step="0.000001" min="0.000001" placeholder="1.000000">
+                                    <button type="button" class="btn btn-outline-secondary" id="fetch-rate-btn">
+                                        <i class="bx bx-refresh"></i>
+                                    </button>
+                                </div>
+                                <small class="text-muted">Rate relative to TZS</small>
+                                <div id="rate-info" class="mt-1" style="display: none;">
+                                    <small class="text-info">
+                                        <i class="bx bx-info-circle"></i>
+                                        <span id="rate-source">Rate fetched from API</span>
+                                    </small>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                        <label for="payment_terms" class="form-label">Payment Terms <span class="text-danger">*</span></label>
+                        <select class="form-select" id="payment_terms" name="payment_terms" required>
+                            <option value="immediate">Immediate</option>
+                            <option value="net_15">Net 15</option>
+                            <option value="net_30" selected>Net 30</option>
+                            <option value="net_45">Net 45</option>
+                            <option value="net_60">Net 60</option>
+                            <option value="custom">Custom</option>
+                        </select>
+                            </div>
+                        </div>
+                    </div>
 
                     <!-- Payment Days -->
                             <div class="row">
@@ -809,7 +850,7 @@ function addItemToTable() {
         const quantity = parseFloat($(`input[name="items[${row}][quantity]"]`).val()) || 0;
         const unitPrice = parseFloat($(`input[name="items[${row}][unit_price]"]`).val()) || 0;
         const itemVatType = $(`input[name="items[${row}][vat_type]"]`).val();
-        const itemVatRate = parseFloat($(`input[name="items[${row}][vat_rate]"]`).val()) || 0;
+        const itemVatRate = parseFloat($(this).find('input[name*="[vat_rate]"]').val()) || 0;
 
         let subtotal = quantity * unitPrice;
         let vatAmount = 0;
@@ -917,6 +958,68 @@ function calculateTotals() {
                 input.addClass('is-invalid');
                 input.siblings('.invalid-feedback').text(errors[field][0]);
             }
+        });
+    }
+
+    // Handle currency change
+    $('#currency').on('change', function() {
+        if ($(this).val() !== 'TZS') {
+            $('#exchange_rate').prop('required', true);
+            // Auto-fetch exchange rate when currency changes
+            fetchExchangeRate();
+        } else {
+            $('#exchange_rate').prop('required', false);
+            $('#exchange_rate').val('1.000000');
+            $('#rate-info').hide();
+        }
+    });
+
+    // Fetch exchange rate button
+    $('#fetch-rate-btn').on('click', function() {
+        fetchExchangeRate();
+    });
+
+    // Function to fetch exchange rate from API
+    function fetchExchangeRate() {
+        const currency = $('#currency').val();
+        if (currency === 'TZS') return;
+
+        const btn = $('#fetch-rate-btn');
+        const originalHtml = btn.html();
+        
+        btn.prop('disabled', true).html('<i class="bx bx-loader bx-spin"></i>');
+        
+        $.get('{{ route("api.exchange-rates.rate") }}', {
+            from: currency,
+            to: 'TZS'
+        })
+        .done(function(response) {
+            if (response.success) {
+                $('#exchange_rate').val(response.data.rate.toFixed(6));
+                $('#rate-source').text(`Rate: ${response.data.rate.toFixed(6)} (${new Date(response.data.timestamp).toLocaleString()})`);
+                $('#rate-info').show();
+                
+                // Show success message
+                Swal.fire({
+                    icon: 'success',
+                    title: 'Exchange Rate Updated',
+                    text: `Current rate: 1 ${currency} = ${response.data.rate.toFixed(6)} TZS`,
+                    timer: 2000,
+                    showConfirmButton: false
+                });
+            }
+        })
+        .fail(function() {
+            Swal.fire({
+                icon: 'warning',
+                title: 'Rate Fetch Failed',
+                text: 'Using fallback rate. You can manually enter the exchange rate.',
+                timer: 3000,
+                showConfirmButton: false
+            });
+        })
+        .always(function() {
+            btn.prop('disabled', false).html(originalHtml);
         });
     }
 
