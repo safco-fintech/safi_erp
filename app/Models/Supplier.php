@@ -5,39 +5,48 @@ namespace App\Models;
 use App\Traits\LogsActivity;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\SoftDeletes;
 
 class Supplier extends Model
 {
-    use HasFactory, SoftDeletes,LogsActivity;
+    use HasFactory, LogsActivity;
 
     protected $fillable = [
+        'supplier_code',
         'name',
+        'contact_person',
         'email',
         'phone',
         'address',
-        'region',
-        'company_registration_name',
-        'tin_number',
+        'city',
+        'country',
+        'tax_registration_number',
         'vat_number',
-        'bank_name',
-        'bank_account_number',
-        'account_name',
-        'products_or_services',
+        'credit_limit',
+        'payment_terms',
+        'currency',
         'status',
+        'supplier_category_id',
+        'preferred_supplier',
         'company_id',
-        'branch_id',
-        'created_by',
-        'updated_by',
+        'branch_id'
     ];
 
     protected $casts = [
-        'created_at' => 'datetime',
-        'updated_at' => 'datetime',
-        'deleted_at' => 'datetime',
+        'credit_limit' => 'decimal:2',
+        'preferred_supplier' => 'boolean',
+        'status' => 'string'
     ];
 
-    // Relationships
+    // Status constants
+    const STATUS_ACTIVE = 'active';
+    const STATUS_INACTIVE = 'inactive';
+    const STATUS_BLACKLISTED = 'blacklisted';
+
+    public function category()
+    {
+        return $this->belongsTo(SupplierCategory::class, 'supplier_category_id');
+    }
+
     public function company()
     {
         return $this->belongsTo(Company::class);
@@ -48,104 +57,58 @@ class Supplier extends Model
         return $this->belongsTo(Branch::class);
     }
 
-    public function createdBy()
+    public function rfqs()
     {
-        return $this->belongsTo(User::class, 'created_by');
+        return $this->hasMany(RequestForQuotation::class);
     }
 
-    public function updatedBy()
+    public function purchaseOrders()
     {
-        return $this->belongsTo(User::class, 'updated_by');
+        return $this->hasMany(PurchaseOrder::class);
     }
 
-    // Scopes
     public function scopeActive($query)
     {
-        return $query->where('status', 'active');
+        return $query->where('status', self::STATUS_ACTIVE);
     }
 
-    public function scopeInactive($query)
+    public function scopePreferred($query)
     {
-        return $query->where('status', 'inactive');
+        return $query->where('preferred_supplier', true);
     }
 
-    public function scopeBlacklisted($query)
+    public function scopeForCategory($query, $categoryId)
     {
-        return $query->where('status', 'blacklisted');
+        return $query->where('supplier_category_id', $categoryId);
     }
 
-    public function scopeByCompany($query, $companyId)
+    /**
+     * Check if supplier can handle the requested items
+     */
+    public function canSupplyItems($itemIds)
     {
-        return $query->where('company_id', $companyId);
+        // TODO: Implement supplier-item capability mapping
+        // This would check if supplier can provide the requested items
+        return true; // Placeholder
     }
 
-    public function scopeByBranch($query, $branchId)
+    /**
+     * Check if supplier has sufficient credit limit
+     */
+    public function hasSufficientCredit($amount)
     {
-        return $query->where('branch_id', $branchId);
+        if ($this->credit_limit === null) {
+            return true; // No credit limit set
+        }
+        return $amount <= $this->credit_limit;
     }
 
-    // Accessors
-    public function getStatusBadgeAttribute()
+    /**
+     * Get supplier performance rating
+     */
+    public function getPerformanceRating()
     {
-        $badges = [
-            'active' => '<span class="badge bg-success">Active</span>',
-            'inactive' => '<span class="badge bg-warning">Inactive</span>',
-            'blacklisted' => '<span class="badge bg-danger">Blacklisted</span>',
-        ];
-
-        return $badges[$this->status] ?? '<span class="badge bg-secondary">Unknown</span>';
-    }
-
-    public function getFullAddressAttribute()
-    {
-        $parts = array_filter([$this->address, $this->region]);
-        return implode(', ', $parts);
-    }
-
-    // Mutators
-    public function setNameAttribute($value)
-    {
-        $this->attributes['name'] = ucwords(strtolower($value));
-    }
-
-    public function setEmailAttribute($value)
-    {
-        $this->attributes['email'] = strtolower($value);
-    }
-
-    // Methods
-    public function isActive()
-    {
-        return $this->status === 'active';
-    }
-
-    public function isBlacklisted()
-    {
-        return $this->status === 'blacklisted';
-    }
-
-    public function activate()
-    {
-        $this->update(['status' => 'active']);
-    }
-
-    public function deactivate()
-    {
-        $this->update(['status' => 'inactive']);
-    }
-
-    public function blacklist()
-    {
-        $this->update(['status' => 'blacklisted']);
-    }
-
-    // Static methods
-    public static function getStatusOptions()
-    {
-        return [
-            'active' => 'Active',
-            'inactive' => 'Inactive',
-            'blacklisted' => 'Blacklisted',
-        ];
+        // TODO: Calculate performance based on delivery time, quality, etc.
+        return 4.5; // Placeholder
     }
 }

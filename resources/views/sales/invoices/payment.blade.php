@@ -78,7 +78,7 @@
                                         <select class="form-select select2-single" id="bank_account_id" name="bank_account_id">
                                             <option value="">Select Bank Account</option>
                                             @foreach($bankAccounts as $account)
-                                                <option value="{{ $account->id }}">{{ $account->name }} ({{ $account->account_number }})</option>
+                                                <option value="{{ $account->chart_account_id }}">{{ $account->name }} ({{ $account->account_number }})</option>
                                             @endforeach
                                         </select>
                                         @error('bank_account_id') <div class="invalid-feedback d-block">{{ $message }}</div> @enderror

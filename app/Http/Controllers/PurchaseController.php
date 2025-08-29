@@ -3,61 +3,60 @@
 namespace App\Http\Controllers;
 
 use Illuminate\Http\Request;
-use App\Models\Bill;
+use App\Models\PurchaseRequisition;
 use App\Models\Supplier;
-use App\Models\Purchase\PurchaseQuotation;
-use Illuminate\Support\Facades\Auth;
+use App\Models\RequestForQuotation;
 
 class PurchaseController extends Controller
 {
-    /**
-     * Display a listing of purchases.
-     */
     public function index()
     {
-        $user = Auth::user();
-        
-        // Get bills (bill purchases)
-        $bills = Bill::with(['supplier', 'user', 'branch'])
-            ->whereHas('branch', function ($query) use ($user) {
-                $query->where('company_id', $user->company_id);
-            })
-            ->when($user->branch_id, function ($query) use ($user) {
-                return $query->where('branch_id', $user->branch_id);
-            })
-            ->orderBy('date', 'desc')
-            ->get();
-
-        // Get purchase quotations if the table exists
-        $quotations = collect();
         try {
-            if (class_exists('App\Models\Purchase\PurchaseQuotation')) {
-                $quotations = PurchaseQuotation::with(['supplier', 'user', 'branch'])
-                    ->whereHas('branch', function ($query) use ($user) {
-                        $query->where('company_id', $user->company_id);
-                    })
-                    ->when($user->branch_id, function ($query) use ($user) {
-                        return $query->where('branch_id', $user->branch_id);
-                    })
-                    ->orderBy('start_date', 'desc')
+            $stats = [
+                'total_requisitions' => PurchaseRequisition::count(),
+                'pending_approvals' => PurchaseRequisition::where('status', 'pending_approval')->count(),
+                'approved_requisitions' => PurchaseRequisition::where('status', 'approved')->count(),
+                'fully_approved_count' => PurchaseRequisition::where('status', 'fully_approved')->count(),
+                'total_suppliers' => Supplier::count(),
+                'active_rfqs' => RequestForQuotation::where('status', 'sent')->count(),
+                'active_tenders' => 0, // TODO: Add when tender model is created
+                'active_pos' => 0, // TODO: Add when purchase order model is created
+                'pending_invoices' => 0, // TODO: Add when purchase invoice model is created
+                'cash_purchases' => 0, // TODO: Add when cash purchase model is created
+                'pending_receipts' => 0, // TODO: Add when goods receipt model is created
+                'pending_bills' => 0, // TODO: Add when bill model is created
+            ];
+
+            $recentRequisitions = PurchaseRequisition::with(['requester', 'department'])
+                ->latest()
+                ->take(5)
+                ->get();
+
+            $pendingApprovals = PurchaseRequisition::with(['requester', 'department'])
+                ->where('status', 'pending_approval')
+                ->latest()
+                ->take(5)
                     ->get();
-            }
         } catch (\Exception $e) {
-            // If there's an error (table doesn't exist, etc.), just use empty collection
-            $quotations = collect();
+            // If tables don't exist or other database errors, provide default values
+        $stats = [
+                'total_requisitions' => 0,
+                'pending_approvals' => 0,
+                'approved_requisitions' => 0,
+                'fully_approved_count' => 0,
+                'total_suppliers' => 0,
+                'active_rfqs' => 0,
+                'active_tenders' => 0,
+                'active_pos' => 0,
+                'pending_invoices' => 0,
+                'cash_purchases' => 0,
+                'pending_receipts' => 0,
+                'pending_bills' => 0,
+            ];
+            $recentRequisitions = collect();
+            $pendingApprovals = collect();
         }
 
-        // Calculate statistics
-        $stats = [
-            'total_bills' => $bills->count(),
-            'paid_bills' => $bills->where('status', 'paid')->count(),
-            'pending_bills' => $bills->where('status', 'pending')->count(),
-            'overdue_bills' => $bills->where('status', 'overdue')->count(),
-            'total_quotations' => $quotations->count(),
-            'pending_quotations' => $quotations->where('status', 'pending')->count(),
-            'approved_quotations' => $quotations->where('status', 'approved')->count(),
-        ];
-
-        return view('purchases.index', compact('bills', 'quotations', 'stats'));
+        return view('purchases.index', compact('stats', 'recentRequisitions', 'pendingApprovals'));
     }
 }

@@ -115,6 +115,21 @@
                             </div>
                             @endcan
 
+                            <!-- Purchases Settings -->
+                            <div class="col-md-6 col-lg-4 mb-4">
+                                <div class="card border-primary">
+                                    <div class="card-body text-center">
+                                        <div class="mb-3">
+                                            <i class="bx bx-purchase-tag fs-1 text-primary"></i>
+                                        </div>
+                                        <h5 class="card-title">Purchases Settings</h5>
+                                        <p class="card-text">Configure procurement approvals and numbering.</p>
+                                        <a href="{{ route('settings.purchases') }}" class="btn btn-primary">
+                                            <i class="bx bx-cog me-1"></i> Configure
+                                        </a>
+                                    </div>
+                                </div>
+                            </div>
 
                             <!-- Backup Settings -->
                             @can('view backup settings')
@@ -220,7 +235,7 @@
                                         </div>
                                         <h5 class="card-title">Inventory Setups</h5>
                                         <p class="card-text">Configure inventory settings, categories, units, and stock management preferences.</p>
-                                        <a href="{{ route('settings.inventory.index') }}" class="btn btn-success">
+                                        <a href="{{ route('settings.inventory') }}" class="btn btn-success">
                                             <i class="bx bx-cog me-1"></i> Configure
                                         </a>
                                     </div>

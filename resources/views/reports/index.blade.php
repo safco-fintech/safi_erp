@@ -206,6 +206,22 @@
                                         </div>
                                     </div>
                                 </div>
+
+                                <!-- Purchase Reports -->
+                                <div class="col-md-6 col-lg-4 mb-4">
+                                    <div class="card border-primary">
+                                        <div class="card-body text-center">
+                                            <div class="mb-3">
+                                                <i class="bx bx-shopping-cart fs-1 text-primary"></i>
+                                            </div>
+                                            <h5 class="card-title">Purchase Reports</h5>
+                                            <p class="card-text">Generate comprehensive purchase analytics and reports.</p>
+                                            <a href="#" class="btn btn-primary">
+                                                <i class="bx bx-file me-1"></i> Generate Report
+                                            </a>
+                                        </div>
+                                    </div>
+                                </div>
                             </div>
                         </div>
                     </div>

@@ -315,7 +315,7 @@ class SalesInvoice extends Model
         // 5. Handle Withholding Tax (if withholding tax > 0)
         if ($this->withholding_tax_amount > 0) {
             $isWithholdingReceivable = $this->getWithholdingTaxNature();
-            $description = $isWithholdingReceivable ? "Withholding Tax Receivable" : "Withholding Tax Payable";
+            $description = $isWithholdingReceivable ? "Withholding Tax Receivable from Invoice" : "Withholding Tax Payable";
             
             $transactions[] = [
                 'chart_account_id' => $this->getWithholdingTaxAccountId(),

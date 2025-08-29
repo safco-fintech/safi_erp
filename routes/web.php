@@ -192,8 +192,8 @@ Route::prefix('settings')->name('settings.')->middleware(['auth', 'company.scope
     Route::put('/fees', [SettingsController::class, 'updateFeesSettings'])->name('fees.update');
 
     // Inventory Settings
-    Route::get('/inventory-settings', [SettingsController::class, 'inventorySettings'])->name('inventory.index');
-    Route::put('/inventory-settings', [SettingsController::class, 'updateInventorySettings'])->name('inventory.update');
+    Route::get('/inventory', [SettingsController::class, 'inventorySettings'])->name('inventory');
+    Route::put('/inventory', [SettingsController::class, 'updateInventorySettings'])->name('inventory.update');
     
     // Inventory Locations
     Route::get('/inventory-settings/locations', [SettingsController::class, 'inventoryLocations'])->name('inventory.locations.index')->middleware('check.inventory.cost.method');
@@ -203,6 +203,31 @@ Route::prefix('settings')->name('settings.')->middleware(['auth', 'company.scope
     Route::get('/inventory-settings/locations/{location}/edit', [SettingsController::class, 'editInventoryLocation'])->name('inventory.locations.edit')->middleware('check.inventory.cost.method');
     Route::put('/inventory-settings/locations/{location}', [SettingsController::class, 'updateInventoryLocation'])->name('inventory.locations.update')->middleware('check.inventory.cost.method');
     Route::delete('/inventory-settings/locations/{location}', [SettingsController::class, 'destroyInventoryLocation'])->name('inventory.locations.destroy')->middleware('check.inventory.cost.method');
+
+    // Purchases Settings
+    Route::get('/purchases', [SettingsController::class, 'purchasesSettings'])->name('purchases');
+    Route::put('/purchases', [SettingsController::class, 'updatePurchasesSettings'])->name('purchases.update');
+});
+
+// Purchases: Purchase Requisitions
+Route::prefix('purchases')->name('purchases.')->middleware(['auth', 'company.scope'])->group(function () {
+    Route::get('/', [\App\Http\Controllers\PurchaseController::class, 'index'])->name('index');
+    Route::get('/requisitions', [\App\Http\Controllers\PurchaseRequisitionController::class, 'index'])->name('requisitions.index');
+    Route::get('/requisitions/create', [\App\Http\Controllers\PurchaseRequisitionController::class, 'create'])->name('requisitions.create');
+    Route::post('/requisitions', [\App\Http\Controllers\PurchaseRequisitionController::class, 'store'])->name('requisitions.store');
+    Route::get('/requisitions/{pr}', [\App\Http\Controllers\PurchaseRequisitionController::class, 'show'])->name('requisitions.show');
+    Route::get('/requisitions/{pr}/edit', [\App\Http\Controllers\PurchaseRequisitionController::class, 'edit'])->name('requisitions.edit');
+    Route::put('/requisitions/{pr}', [\App\Http\Controllers\PurchaseRequisitionController::class, 'update'])->name('requisitions.update');
+
+    Route::post('/requisitions/{pr}/approve', [\App\Http\Controllers\PurchaseRequisitionController::class, 'approve'])->name('requisitions.approve');
+    Route::post('/requisitions/{pr}/reject', [\App\Http\Controllers\PurchaseRequisitionController::class, 'reject'])->name('requisitions.reject');
+    Route::post('/requisitions/{pr}/submit', [\App\Http\Controllers\PurchaseRequisitionController::class, 'submit'])->name('requisitions.submit');
+
+            Route::get('/requisitions/{pr}/rfq', [\App\Http\Controllers\PurchaseRequisitionController::class, 'showRFQForm'])->name('requisitions.generate-rfq');
+        Route::post('/requisitions/{pr}/rfq', [\App\Http\Controllers\PurchaseRequisitionController::class, 'generateRFQs'])->name('requisitions.generate-rfq.submit');
+        Route::get('/requisitions/{pr}/export-pdf', [\App\Http\Controllers\PurchaseRequisitionController::class, 'exportPDF'])->name('requisitions.export-pdf');
+        
+        Route::get('/approvals/pending', [\App\Http\Controllers\PurchaseRequisitionController::class, 'pendingApprovals'])->name('requisitions.pending-approvals');
 });
 
 ////////////////////////////////////////////// END SETTINGS ROUTES /////////////////////////////////////////////
