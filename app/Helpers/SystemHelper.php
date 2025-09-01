@@ -95,4 +95,14 @@ if (!function_exists('format_datetime')) {
         
         return \Carbon\Carbon::parse($datetime)->format($format);
     }
-} 
+}
+
+if (!function_exists('get_phrase')) {
+    /**
+     * Get phrase translation
+     */
+    function get_phrase($phrase, $default = null)
+    {
+        return $default ?? $phrase;
+    }
+}

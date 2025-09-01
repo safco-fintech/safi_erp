@@ -225,9 +225,49 @@ Route::prefix('purchases')->name('purchases.')->middleware(['auth', 'company.sco
 
             Route::get('/requisitions/{pr}/rfq', [\App\Http\Controllers\PurchaseRequisitionController::class, 'showRFQForm'])->name('requisitions.generate-rfq');
         Route::post('/requisitions/{pr}/rfq', [\App\Http\Controllers\PurchaseRequisitionController::class, 'generateRFQs'])->name('requisitions.generate-rfq.submit');
+        
+        // RFQ Management Routes
+        Route::get('/rfq', [\App\Http\Controllers\RequestForQuotationController::class, 'index'])->name('rfq.index');
+        Route::get('/rfq/{rfq}', [\App\Http\Controllers\RequestForQuotationController::class, 'show'])->name('rfq.show');
+        Route::get('/rfq/{rfq}/responses', [\App\Http\Controllers\RequestForQuotationController::class, 'responses'])->name('rfq.responses');
+        Route::get('/rfq/{rfq}/evaluate', [\App\Http\Controllers\RequestForQuotationController::class, 'evaluate'])->name('rfq.evaluate');
+        Route::post('/rfq/{rfq}/award', [\App\Http\Controllers\RequestForQuotationController::class, 'award'])->name('rfq.award');
+        Route::post('/rfq/{rfq}/close', [\App\Http\Controllers\RequestForQuotationController::class, 'close'])->name('rfq.close');
+        Route::post('/rfq/{rfq}/cancel', [\App\Http\Controllers\RequestForQuotationController::class, 'cancel'])->name('rfq.cancel');
         Route::get('/requisitions/{pr}/export-pdf', [\App\Http\Controllers\PurchaseRequisitionController::class, 'exportPDF'])->name('requisitions.export-pdf');
         
+
+        
         Route::get('/approvals/pending', [\App\Http\Controllers\PurchaseRequisitionController::class, 'pendingApprovals'])->name('requisitions.pending-approvals');
+});
+
+// Supplier Portal Routes (External Access - No Authentication Required)
+Route::prefix('supplier')->name('supplier.')->group(function () {
+    // Authentication
+    Route::get('/register', [\App\Http\Controllers\SupplierPortalController::class, 'showRegistration'])->name('auth.register');
+    Route::post('/register', [\App\Http\Controllers\SupplierPortalController::class, 'register'])->name('auth.register.submit');
+    Route::get('/login', [\App\Http\Controllers\SupplierPortalController::class, 'showLogin'])->name('auth.login');
+    Route::post('/login', [\App\Http\Controllers\SupplierPortalController::class, 'login'])->name('auth.login.submit');
+    Route::get('/logout/{token}', [\App\Http\Controllers\SupplierPortalController::class, 'logout'])->name('auth.logout');
+
+    // Dashboard
+    Route::get('/dashboard/{token}', [\App\Http\Controllers\SupplierPortalController::class, 'dashboard'])->name('dashboard');
+
+    // RFQ Management
+    Route::get('/rfq/{rfq}/{token}', [\App\Http\Controllers\SupplierPortalController::class, 'showRFQ'])->name('rfq.show');
+    Route::get('/rfq/{rfq}/{token}/submit', [\App\Http\Controllers\SupplierPortalController::class, 'submitQuotation'])->name('rfq.submit');
+    Route::post('/rfq/{rfq}/{token}/submit', [\App\Http\Controllers\SupplierPortalController::class, 'storeQuotation'])->name('rfq.store');
+
+    // Tender Management
+    Route::get('/tenders/{token}', [\App\Http\Controllers\SupplierPortalController::class, 'tenderNotices'])->name('tenders.notices');
+    Route::get('/tenders/{token}/{tender}', [\App\Http\Controllers\SupplierPortalController::class, 'showTender'])->name('tenders.show');
+    Route::post('/tenders/{token}/{tender}/clarification', [\App\Http\Controllers\SupplierPortalController::class, 'submitClarification'])->name('tenders.clarification');
+    Route::post('/tenders/{token}/{tender}/participate', [\App\Http\Controllers\SupplierPortalController::class, 'declareParticipation'])->name('tenders.participate');
+
+    // Profile Management
+    Route::get('/profile/{token}', [\App\Http\Controllers\SupplierPortalController::class, 'showProfile'])->name('profile.show');
+    Route::get('/profile/{token}/edit', [\App\Http\Controllers\SupplierPortalController::class, 'editProfile'])->name('profile.edit');
+    Route::put('/profile/{token}', [\App\Http\Controllers\SupplierPortalController::class, 'updateProfile'])->name('profile.update');
 });
 
 ////////////////////////////////////////////// END SETTINGS ROUTES /////////////////////////////////////////////
@@ -540,33 +580,6 @@ Route::middleware(['auth', 'company.scope'])->prefix('cash_deposits')->group(fun
         ]);
     })->name('cash_deposits.debug');
 
-    // Test route for debugging cash deposit creation
-    Route::post('/test-create', function (Request $request) {
-        try {
-            $user = Auth::user();
-            if (!$user) {
-                return response()->json(['error' => 'Not authenticated'], 401);
-            }
-            
-            $data = $request->only(['customer_id', 'type_id']);
-            $data['amount'] = 0;
-            $data['branch_id'] = $user->branch_id;
-            $data['company_id'] = $user->company_id;
-            
-            $cashDeposit = App\Models\CashDeposit::create($data);
-            
-            return response()->json([
-                'success' => true,
-                'message' => 'Cash deposit created successfully',
-                'id' => $cashDeposit->id
-            ]);
-        } catch (Exception $e) {
-            return response()->json([
-                'error' => $e->getMessage(),
-                'trace' => $e->getTraceAsString()
-            ], 500);
-        }
-    })->name('cash_deposits.test');
 
     Route::get('/', [CashDepositController::class, 'index'])->name('cash_deposits.index');
     Route::get('/create', [CashDepositController::class, 'create'])->name('cash_deposits.create');

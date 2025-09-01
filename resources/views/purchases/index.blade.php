@@ -150,8 +150,8 @@
                                         </div>
                                         <h5 class="card-title">Request for Quotation (RFQ)</h5>
                                         <p class="card-text">Generate and send RFQs to selected suppliers from approved PRs.</p>
-                                        <a href="{{ route('purchases.requisitions.index') }}?status=fully_approved" class="btn btn-success">
-                                            <i class="bx bx-envelope me-1"></i> Generate RFQs
+                                        <a href="{{ route('purchases.rfq.index') }}" class="btn btn-success">
+                                            <i class="bx bx-envelope me-1"></i> Manage RFQs
                                         </a>
                                     </div>
                                 </div>

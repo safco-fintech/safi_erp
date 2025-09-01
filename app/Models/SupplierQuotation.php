@@ -22,9 +22,9 @@ class SupplierQuotation extends Model
         'delivery_terms',
         'payment_terms',
         'delivery_time',
+        'validity_period',
         'warranty_terms',
-        'technical_specifications',
-        'additional_notes',
+        'notes',
         'submitted_by',
         'company_id',
         'branch_id'

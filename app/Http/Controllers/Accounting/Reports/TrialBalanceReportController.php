@@ -33,7 +33,7 @@ class TrialBalanceReportController extends Controller
         $endDate = $request->get('end_date', now()->format('Y-m-d'));
         $reportingType = $request->get('reporting_type', 'accrual');
         $branchId = $request->get('branch_id', $user->branch_id);
-        $layout = $request->get('layout', 'single');
+        $layout = $request->get('layout', 'single_column');
         $levelOfDetail = $request->get('level_of_detail', 'detailed');
 
         // Get comparative columns from request
@@ -61,14 +61,20 @@ class TrialBalanceReportController extends Controller
         $user = Auth::user();
         $company = $user->company;
 
-        // Get current period data
-        $currentData = $this->getPeriodData($startDate, $endDate, $reportingType, $branchId, $levelOfDetail);
+        // Get data based on layout type
+        if ($layout === 'multi_column') {
+            $currentData = $this->getMultipleColumnData($startDate, $endDate, $reportingType, $branchId, $levelOfDetail);
+        } else {
+            $currentData = $this->getPeriodData($startDate, $endDate, $reportingType, $branchId, $levelOfDetail);
+        }
 
-        // Get comparative period data
+        // Get comparative period data (only for single and double column layouts)
         $comparativeData = [];
-        foreach ($comparativeColumns as $index => $column) {
-            if (!empty($column['start_date']) && !empty($column['end_date'])) {
-                $comparativeData['Comparative ' . ($index + 1)] = $this->getPeriodData($column['start_date'], $column['end_date'], $reportingType, $branchId, $levelOfDetail);
+        if ($layout !== 'multi_column') {
+            foreach ($comparativeColumns as $index => $column) {
+                if (!empty($column['start_date']) && !empty($column['end_date'])) {
+                    $comparativeData['Comparative ' . ($index + 1)] = $this->getPeriodData($column['start_date'], $column['end_date'], $reportingType, $branchId, $levelOfDetail);
+                }
             }
         }
 
@@ -121,7 +127,7 @@ class TrialBalanceReportController extends Controller
         if ($levelOfDetail === 'detailed') {
             $query->select(
                 'chart_accounts.id as account_id',
-                'chart_accounts.account_name',
+                'chart_accounts.account_name as account',
                 'chart_accounts.account_code',
                 'account_class.name as class_name',
                 'account_class_groups.name as group_name',
@@ -133,7 +139,7 @@ class TrialBalanceReportController extends Controller
             // Summary level - group by account class groups
             $query->select(
                 'account_class_groups.id as group_id',
-                'account_class_groups.name as group_name',
+                'account_class_groups.name as account',
                 'account_class.name as class_name',
                 DB::raw('SUM(CASE WHEN gl_transactions.nature = "debit" THEN gl_transactions.amount ELSE 0 END) as debit_total'),
                 DB::raw('SUM(CASE WHEN gl_transactions.nature = "credit" THEN gl_transactions.amount ELSE 0 END) as credit_total')
@@ -143,9 +149,11 @@ class TrialBalanceReportController extends Controller
 
         $data = $query->get();
 
-        // Calculate running balances
+        // Calculate balances and determine nature
         $data = $data->map(function ($item) {
-            $item->balance = $item->debit_total - $item->credit_total;
+            $item->sum = $item->debit_total - $item->credit_total;
+            $item->nature = $item->sum >= 0 ? 'debit' : 'credit';
+            $item->account_code = $item->account_code ?? '';
             return $item;
         });
 
@@ -153,10 +161,205 @@ class TrialBalanceReportController extends Controller
         if ($levelOfDetail === 'detailed') {
             $data = $data->sortBy('account_code');
         } else {
-            $data = $data->sortBy('group_name');
+            $data = $data->sortBy('account');
         }
 
-        return $data;
+        // Group by class
+        $groupedData = $data->groupBy('class_name');
+
+        return $groupedData;
+    }
+
+    private function getMultipleColumnData($startDate, $endDate, $reportingType, $branchId, $levelOfDetail)
+    {
+        $user = Auth::user();
+        $company = $user->company;
+
+        // Calculate opening period (from start of year to start date)
+        $openingStartDate = Carbon::parse($startDate)->startOfYear()->format('Y-m-d');
+        $openingEndDate = Carbon::parse($startDate)->subDay()->format('Y-m-d');
+
+        // Current period is from start date to end date
+        $currentStartDate = $startDate;
+        $currentEndDate = $endDate;
+
+        // Closing period is from start of year to end date
+        $closingStartDate = Carbon::parse($startDate)->startOfYear()->format('Y-m-d');
+        $closingEndDate = $endDate;
+
+        // Get opening balances
+        $openingData = $this->getPeriodDataForMultiple($openingStartDate, $openingEndDate, $reportingType, $branchId, $levelOfDetail);
+        
+        // Get current year changes
+        $currentData = $this->getPeriodDataForMultiple($currentStartDate, $currentEndDate, $reportingType, $branchId, $levelOfDetail);
+        
+        // Get closing balances
+        $closingData = $this->getPeriodDataForMultiple($closingStartDate, $closingEndDate, $reportingType, $branchId, $levelOfDetail);
+
+        // Merge all data
+        $allAccounts = collect();
+        
+        // Collect all unique accounts
+        $openingData->each(function ($accounts, $class) use ($allAccounts) {
+            $accounts->each(function ($account) use ($allAccounts) {
+                $allAccounts->put($account->account_id ?? $account->group_id, $account);
+            });
+        });
+        
+        $currentData->each(function ($accounts, $class) use ($allAccounts) {
+            $accounts->each(function ($account) use ($allAccounts) {
+                if (!$allAccounts->has($account->account_id ?? $account->group_id)) {
+                    $allAccounts->put($account->account_id ?? $account->group_id, $account);
+                }
+            });
+        });
+        
+        $closingData->each(function ($accounts, $class) use ($allAccounts) {
+            $accounts->each(function ($account) use ($allAccounts) {
+                if (!$allAccounts->has($account->account_id ?? $account->group_id)) {
+                    $allAccounts->put($account->account_id ?? $account->group_id, $account);
+                }
+            });
+        });
+
+        // Combine data for each account
+        $combinedData = $allAccounts->map(function ($account) use ($openingData, $currentData, $closingData) {
+            $accountId = $account->account_id ?? $account->group_id;
+            
+            // Find opening data
+            $openingAccount = null;
+            $openingData->each(function ($accounts) use ($accountId, &$openingAccount) {
+                $found = $accounts->first(function ($acc) use ($accountId) {
+                    return ($acc->account_id ?? $acc->group_id) == $accountId;
+                });
+                if ($found) $openingAccount = $found;
+            });
+            
+            // Find current data
+            $currentAccount = null;
+            $currentData->each(function ($accounts) use ($accountId, &$currentAccount) {
+                $found = $accounts->first(function ($acc) use ($accountId) {
+                    return ($acc->account_id ?? $acc->group_id) == $accountId;
+                });
+                if ($found) $currentAccount = $found;
+            });
+            
+            // Find closing data
+            $closingAccount = null;
+            $closingData->each(function ($accounts) use ($accountId, &$closingAccount) {
+                $found = $accounts->first(function ($acc) use ($accountId) {
+                    return ($acc->account_id ?? $acc->group_id) == $accountId;
+                });
+                if ($found) $closingAccount = $found;
+            });
+
+            $obj = new \stdClass();
+            $obj->account = $account->account;
+            $obj->account_code = $account->account_code ?? '';
+            $obj->opening_debit = $openingAccount ? $openingAccount->debit_total : 0;
+            $obj->opening_credit = $openingAccount ? $openingAccount->credit_total : 0;
+            $obj->change_debit = $currentAccount ? $currentAccount->debit_total : 0;
+            $obj->change_credit = $currentAccount ? $currentAccount->credit_total : 0;
+            $obj->closing_debit = $closingAccount ? $closingAccount->debit_total : 0;
+            $obj->closing_credit = $closingAccount ? $closingAccount->credit_total : 0;
+            return $obj;
+        });
+
+        // Group by class - simplified approach
+        $groupedData = collect();
+        
+        foreach ($combinedData as $account) {
+            // Find the class name from the original data
+            $className = 'Unknown';
+            foreach ([$openingData, $currentData, $closingData] as $data) {
+                foreach ($data as $class => $accounts) {
+                    $found = $accounts->first(function ($acc) use ($account) {
+                        return $acc->account == $account->account;
+                    });
+                    if ($found) {
+                        $className = $class;
+                        break 2;
+                    }
+                }
+            }
+            
+            if (!$groupedData->has($className)) {
+                $groupedData->put($className, collect());
+            }
+            $groupedData->get($className)->push($account);
+        }
+
+        // Debug: Log the structure
+        \Log::info('Multiple column data structure:', [
+            'total_accounts' => $combinedData->count(),
+            'grouped_classes' => $groupedData->keys()->toArray(),
+            'sample_account' => $combinedData->first() ? (array) $combinedData->first() : null
+        ]);
+        
+        return $groupedData;
+    }
+
+    private function getPeriodDataForMultiple($startDate, $endDate, $reportingType, $branchId, $levelOfDetail)
+    {
+        $user = Auth::user();
+        $company = $user->company;
+
+        // Build the base query
+        $query = DB::table('gl_transactions')
+            ->join('chart_accounts', 'gl_transactions.chart_account_id', '=', 'chart_accounts.id')
+            ->join('account_class_groups', 'chart_accounts.account_class_group_id', '=', 'account_class_groups.id')
+            ->join('account_class', 'account_class_groups.class_id', '=', 'account_class.id')
+            ->where('account_class_groups.company_id', $company->id)
+            ->whereBetween('gl_transactions.date', [$startDate, $endDate]);
+
+        // Add branch filter if specified
+        if ($branchId && $branchId != 'all') {
+            $query->where('gl_transactions.branch_id', $branchId);
+        }
+
+        // Add reporting type filter (cash vs accrual)
+        if ($reportingType === 'cash') {
+            $query->whereExists(function ($subquery) {
+                $subquery->select(DB::raw(1))
+                    ->from('gl_transactions as gl2')
+                    ->whereColumn('gl2.transaction_id', 'gl_transactions.transaction_id')
+                    ->whereColumn('gl2.transaction_type', 'gl_transactions.transaction_type')
+                    ->whereIn('gl2.chart_account_id', function($bankSubquery) {
+                        $bankSubquery->select('chart_account_id')
+                            ->from('bank_accounts');
+                    });
+            });
+        }
+
+        // Select fields based on level of detail
+        if ($levelOfDetail === 'detailed') {
+            $query->select(
+                'chart_accounts.id as account_id',
+                'chart_accounts.account_name as account',
+                'chart_accounts.account_code',
+                'account_class.name as class_name',
+                'account_class_groups.name as group_name',
+                DB::raw('SUM(CASE WHEN gl_transactions.nature = "debit" THEN gl_transactions.amount ELSE 0 END) as debit_total'),
+                DB::raw('SUM(CASE WHEN gl_transactions.nature = "credit" THEN gl_transactions.amount ELSE 0 END) as credit_total')
+            )
+            ->groupBy('chart_accounts.id', 'chart_accounts.account_name', 'chart_accounts.account_code', 'account_class.name', 'account_class_groups.name');
+        } else {
+            $query->select(
+                'account_class_groups.id as group_id',
+                'account_class_groups.name as account',
+                'account_class.name as class_name',
+                DB::raw('SUM(CASE WHEN gl_transactions.nature = "debit" THEN gl_transactions.amount ELSE 0 END) as debit_total'),
+                DB::raw('SUM(CASE WHEN gl_transactions.nature = "credit" THEN gl_transactions.amount ELSE 0 END) as credit_total')
+            )
+            ->groupBy('account_class_groups.id', 'account_class_groups.name', 'account_class.name');
+        }
+
+        $data = $query->get();
+
+        // Group by class
+        $groupedData = $data->groupBy('class_name');
+
+        return $groupedData;
     }
 
     public function export(Request $request)
@@ -169,7 +372,7 @@ class TrialBalanceReportController extends Controller
         $endDate = $request->get('end_date', now()->format('Y-m-d'));
         $reportingType = $request->get('reporting_type', 'accrual');
         $branchId = $request->get('branch_id', $user->branch_id);
-        $layout = $request->get('layout', 'single');
+        $layout = $request->get('layout', 'single_column');
         $levelOfDetail = $request->get('level_of_detail', 'detailed');
         $exportType = $request->get('export_type', 'pdf');
 

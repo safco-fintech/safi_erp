@@ -11,13 +11,14 @@ class SupplierQuotationItem extends Model
 
     protected $fillable = [
         'supplier_quotation_id',
-        'inventory_item_id',
-        'description',
+        'rfq_item_id',
+        'item_name',
+        'item_code',
         'quantity',
+        'unit_of_measure',
         'unit_price',
         'total_price',
-        'brand',
-        'model',
+        'total_amount',
         'specifications',
         'notes'
     ];
@@ -33,8 +34,8 @@ class SupplierQuotationItem extends Model
         return $this->belongsTo(SupplierQuotation::class);
     }
 
-    public function inventoryItem()
+    public function rfqItem()
     {
-        return $this->belongsTo(Inventory\Item::class, 'inventory_item_id');
+        return $this->belongsTo(RequestForQuotationItem::class, 'rfq_item_id');
     }
 } 

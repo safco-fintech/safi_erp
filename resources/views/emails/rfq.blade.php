@@ -122,8 +122,7 @@
                 <th>Code</th>
                 <th>Quantity</th>
                 <th>Unit</th>
-                <th>Estimated Unit Price</th>
-                <th>Total</th>
+                <th>Specifications</th>
             </tr>
         </thead>
         <tbody>
@@ -131,25 +130,36 @@
             <tr>
                 <td>
                     <strong>{{ $item->item_name }}</strong>
-                    @if($item->specifications)
-                        <br><small>{{ $item->specifications }}</small>
-                    @endif
                 </td>
                 <td>{{ $item->item_code }}</td>
                 <td>{{ number_format($item->quantity, 2) }}</td>
                 <td>{{ $item->unit_of_measure }}</td>
-                <td>{{ number_format($item->estimated_unit_price, 2) }} {{ $rfq->currency }}</td>
-                <td>{{ number_format($item->quantity * $item->estimated_unit_price, 2) }} {{ $rfq->currency }}</td>
+                <td>
+                    @if($item->specifications)
+                        {{ $item->specifications }}
+                    @else
+                        <em>No specifications provided</em>
+                    @endif
+                </td>
             </tr>
             @endforeach
         </tbody>
-        <tfoot>
-            <tr class="total-row">
-                <td colspan="5" class="text-end"><strong>Total Estimated Value:</strong></td>
-                <td><strong>{{ number_format($rfq->total_estimated_value, 2) }} {{ $rfq->currency }}</strong></td>
-            </tr>
-        </tfoot>
     </table>
+
+    <div class="supplier-portal-section" style="background: #e3f2fd; padding: 20px; border-radius: 5px; margin: 20px 0; text-align: center;">
+        <h3 style="color: #1976d2; margin-top: 0;">🚀 Access Your Supplier Portal</h3>
+        <p style="margin-bottom: 20px;">Please use our supplier portal to view all your RFQs and submit quotations with your competitive pricing.</p>
+        <a href="{{ route('supplier.dashboard', ['token' => $rfq->supplier->access_token]) }}" 
+           style="background: #1976d2; color: white; padding: 12px 24px; text-decoration: none; border-radius: 5px; font-weight: bold; display: inline-block;">
+            🏠 Go to Supplier Portal
+        </a>
+        <p style="margin-top: 15px; font-size: 0.9em; color: #666;">
+            <strong>Portal Access:</strong> Use the link above to access your dedicated supplier portal where you can view all RFQs and manage your quotations.
+        </p>
+        <p style="margin-top: 10px; font-size: 0.9em; color: #666;">
+            <strong>Direct RFQ Link:</strong> <a href="{{ route('supplier.rfq.show', ['rfq' => $rfq->id, 'token' => $rfq->supplier->access_token]) }}" style="color: #1976d2;">View RFQ #{{ $rfq->rfq_number }} Details</a>
+        </p>
+    </div>
 
     <div class="deadline-notice">
         <h4>⚠️ Important Notice</h4>

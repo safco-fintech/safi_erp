@@ -137,13 +137,19 @@ class RFQService
     {
         $supplier = $rfq->supplier;
         
+        // Generate access token for supplier if not exists
+        if (!$supplier->access_token) {
+            \App\Http\Controllers\SupplierPortalController::generateAccessToken($supplier);
+        }
+        
         Mail::to($supplier->email)->send(new RFQEmail($rfq));
         
         Log::info("RFQ Email sent to: {$supplier->email}", [
             'rfq_number' => $rfq->rfq_number,
             'supplier' => $supplier->name,
             'deadline' => $rfq->submission_deadline,
-            'total_value' => $rfq->total_estimated_value
+            'total_value' => $rfq->total_estimated_value,
+            'access_token_generated' => true
         ]);
     }
 
